@@ -1,0 +1,54 @@
+# Cove · shopping app (concept app)
+
+A full shopping flow, from browsing a catalogue to tracking the parcel to the door: product pages with colours and sizes, a bag with promo codes, checkout with delivery options, and live order tracking with notifications. One React Native codebase for **Android, iPhone and web**.
+Concept project by **Taje Thomas**. Every product, brand and order is made up, and checkout is simulated: no card details are collected and no money moves.
+
+| Shop | Product | Search | Bag | Checkout | Tracking | Orders |
+|---|---|---|---|---|---|---|
+| ![Shop](docs/screenshots/01-shop.png) | ![Product](docs/screenshots/02-product.png) | ![Search](docs/screenshots/04-search.png) | ![Bag](docs/screenshots/05-bag.png) | ![Checkout](docs/screenshots/06-checkout.png) | ![Tracking](docs/screenshots/08-packed.png) | ![Orders](docs/screenshots/09-orders.png) |
+
+## Features
+- **Catalogue**: 16 products in six categories, sale and "new" badges, sale banner, rails for deals, new in, most loved, wishlist and recently viewed
+- **Search and filters**: free-text search across names, brands, descriptions and colours, category, on-sale and price filters, four sort orders
+- **Product pages**: colour swatches that recolour the product art, size picker with a friendly "pick a size first" check, quantity, low-stock warnings, reviews, related items
+- **Bag**: quantity steppers capped by stock, free-delivery progress bar, promo codes (COVE10, FREESHIP) with validation, savings summary, tab badge with the item count
+- **Checkout**: standard, express or in-store pickup with live delivery prices, editable delivery address, demo cards or cash on delivery, processing state
+- **Order tracking**: a timeline that moves on its own (Placed, Packed, Shipped, Out for delivery, Delivered; or Ready to collect for pickup), with a local notification at each step on the phone
+- **After the order**: cancel while it's still being packed (with a demo refund), buy again, order history with progress bars
+- Haptics, safe areas, deep-link-safe navigation, everything saved on the device
+
+## How it fits together
+```
+products (data.ts) ──► Shop / Search / Product
+                              │ add(productId, colour, size, qty)
+                              ▼
+                     bag (store.tsx) ── priceCart(): subtotal, promo, delivery, free-delivery threshold
+                              │
+                              ▼
+                     Checkout ── placeOrder(): snapshot lines and prices, schedule status notifications
+                              │
+                              ▼
+                     Order ── stageOf(order, now): which tracking step it's on, from the time it was placed
+```
+In a real build, `placeOrder` would call a payment provider and an orders API, and tracking would come from the courier's webhooks pushed as notifications. The screens wouldn't change.
+
+## Tech
+| Layer | Choice |
+|---|---|
+| App | React Native 0.88, Expo SDK 58, TypeScript (strict) |
+| Navigation | Expo Router (tabs with badges, product stack, checkout, order tracking) |
+| State | React context store persisted with AsyncStorage |
+| Native APIs | expo-notifications (order updates, Android channel), expo-haptics, expo-linear-gradient |
+| Builds | GitHub Actions APK workflow, EAS profiles, static web export |
+
+## Run it
+```bash
+npm install
+npx expo start          # Expo Go on Android or iPhone
+npx expo start --web
+```
+
+## Installable builds
+- **Android APK**: `.github/workflows/android-apk.yml` builds one on every push to `main` (see the `latest-apk` release).
+- EAS: `npx eas-cli@latest build -p android --profile preview`, or `-p ios` with an Apple Developer account.
+- Web preview: `npx expo export -p web` (a `vercel.json` is included).

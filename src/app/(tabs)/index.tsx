@@ -21,7 +21,7 @@ export default function Shop() {
 
   const rail = (items: typeof products) => (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 20, gap: 12, paddingVertical: 4 }}>
-      {items.map((p) => <ProductCard key={p.id} p={p} width={168} />)}
+      {items.map((p, i) => <ProductCard index={i} key={p.id} p={p} width={168} />)}
     </ScrollView>
   );
 

@@ -71,7 +71,7 @@ export default function Search() {
         <Text style={styles.count}>{list.length} item{list.length === 1 ? '' : 's'}</Text>
         {rows.map((r, i) => (
           <View key={i} style={{ flexDirection: 'row', gap: 12 }}>
-            {r.map((p) => <ProductCard key={p.id} p={p} />)}
+            {r.map((p, i) => <ProductCard index={i} key={p.id} p={p} />)}
             {r.length === 1 ? <View style={{ flex: 1 }} /> : null}
           </View>
         ))}

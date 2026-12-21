@@ -117,7 +117,7 @@ export default function ProductScreen() {
           {related.length ? (
             <Section title="You may also like">
               <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, paddingVertical: 4 }}>
-                {related.map((x) => <ProductCard key={x.id} p={x} width={160} />)}
+                {related.map((x, i) => <ProductCard index={i} key={x.id} p={x} width={160} />)}
               </ScrollView>
             </Section>
           ) : null}

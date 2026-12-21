@@ -8,6 +8,7 @@ Concept project by **Taje Thomas**. Every product, brand and order is made up, a
 | ![Shop](docs/screenshots/01-shop.png) | ![Product](docs/screenshots/02-product.png) | ![Search](docs/screenshots/04-search.png) | ![Bag](docs/screenshots/05-bag.png) | ![Checkout](docs/screenshots/06-checkout.png) | ![Tracking](docs/screenshots/08-packed.png) | ![Orders](docs/screenshots/09-orders.png) |
 
 ## Features
+- **Motion:** screens slide in, lists and cards ease in one after another, and buttons spring under your finger.
 - **Catalogue**: 16 products in six categories, sale and "new" badges, sale banner, rails for deals, new in, most loved, wishlist and recently viewed
 - **Search and filters**: free-text search across names, brands, descriptions and colours, category, on-sale and price filters, four sort orders
 - **Product pages**: colour swatches that recolour the product art, size picker with a friendly "pick a size first" check, quantity, low-stock warnings, reviews, related items

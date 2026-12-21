@@ -5,33 +5,36 @@ import type { Product } from '../lib/data';
 import { useShop } from '../lib/store';
 import { colors, money, shadow } from '../lib/theme';
 import { ProductArt } from './ui';
+import { FadeIn } from './Motion';
 
-export function ProductCard({ p, width }: { p: Product; width?: number }) {
+export function ProductCard({ p, width, index = 0 }: { p: Product; width?: number; index?: number }) {
   const { wishlist, toggleWish } = useShop();
   const fav = wishlist.includes(p.id);
   const off = p.was ? Math.round((1 - p.price / p.was) * 100) : 0;
   return (
-    <Pressable onPress={() => router.push(`/product/${p.id}`)} style={[styles.card, width ? { width } : { flex: 1 }]} accessibilityLabel={`Open ${p.name}`}>
-      <View>
-        <ProductArt b={p} height={150} radius={16} iconSize={46} />
-        <Pressable onPress={() => toggleWish(p.id)} hitSlop={8} style={styles.heart} accessibilityLabel={fav ? `Remove ${p.name} from wishlist` : `Save ${p.name}`}>
-          <Ionicons name={fav ? 'heart' : 'heart-outline'} size={16} color={fav ? colors.coral : colors.text} />
-        </Pressable>
-        {off ? <View style={[styles.badge, { backgroundColor: colors.coral }]}><Text style={styles.badgeText}>-{off}%</Text></View> : p.isNew ? <View style={[styles.badge, { backgroundColor: colors.accent }]}><Text style={styles.badgeText}>New</Text></View> : null}
-      </View>
-      <View style={{ paddingHorizontal: 4, paddingTop: 10, paddingBottom: 4, gap: 2 }}>
-        <Text style={styles.brand} numberOfLines={1}>{p.brand}</Text>
-        <Text style={styles.name} numberOfLines={2}>{p.name}</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
-          <Text style={styles.price}>{money(p.price)}</Text>
-          {p.was ? <Text style={styles.was}>{money(p.was)}</Text> : null}
+    <FadeIn index={index} style={width ? undefined : { flex: 1 }}>
+      <Pressable onPress={() => router.push(`/product/${p.id}`)} style={[styles.card, width ? { width } : { flex: 1 }]} accessibilityLabel={`Open ${p.name}`}>
+        <View>
+          <ProductArt b={p} height={150} radius={16} iconSize={46} />
+          <Pressable onPress={() => toggleWish(p.id)} hitSlop={8} style={styles.heart} accessibilityLabel={fav ? `Remove ${p.name} from wishlist` : `Save ${p.name}`}>
+            <Ionicons name={fav ? 'heart' : 'heart-outline'} size={16} color={fav ? colors.coral : colors.text} />
+          </Pressable>
+          {off ? <View style={[styles.badge, { backgroundColor: colors.coral }]}><Text style={styles.badgeText}>-{off}%</Text></View> : p.isNew ? <View style={[styles.badge, { backgroundColor: colors.accent }]}><Text style={styles.badgeText}>New</Text></View> : null}
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
-          <Ionicons name="star" size={11} color={colors.gold} />
-          <Text style={styles.rating}>{p.rating.toFixed(1)} ({p.reviewCount})</Text>
+        <View style={{ paddingHorizontal: 4, paddingTop: 10, paddingBottom: 4, gap: 2 }}>
+          <Text style={styles.brand} numberOfLines={1}>{p.brand}</Text>
+          <Text style={styles.name} numberOfLines={2}>{p.name}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
+            <Text style={styles.price}>{money(p.price)}</Text>
+            {p.was ? <Text style={styles.was}>{money(p.was)}</Text> : null}
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}>
+            <Ionicons name="star" size={11} color={colors.gold} />
+            <Text style={styles.rating}>{p.rating.toFixed(1)} ({p.reviewCount})</Text>
+          </View>
         </View>
-      </View>
-    </Pressable>
+      </Pressable>
+    </FadeIn>
   );
 }
 

@@ -89,7 +89,7 @@ export default function Checkout() {
                   {FIELDS.map((f) => (
                     <View key={f.key} style={{ width: f.half ? '48%' : '100%' }}>
                       <Text style={styles.fieldLabel}>{f.label}</Text>
-                      <TextInput value={draft[f.key]} onChangeText={(v) => setDraft({ ...draft, [f.key]: v })} style={[styles.input, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} keyboardType={f.key === 'phone' ? 'phone-pad' : 'default'} />
+                      <TextInput accessibilityLabel={f.label} value={draft[f.key]} onChangeText={(v) => setDraft({ ...draft, [f.key]: v })} style={[styles.input, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} keyboardType={f.key === 'phone' ? 'phone-pad' : 'default'} />
                     </View>
                   ))}
                 </View>

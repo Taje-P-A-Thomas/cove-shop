@@ -9,6 +9,7 @@ Concept project by **Taje Thomas**. Every product, brand and order is made up, a
 
 ## Features
 - **Motion:** screens slide in, lists and cards ease in one after another, and buttons spring under your finger.
+- **Accessibility:** every text colour meets WCAG AA contrast, every input, switch and photo has a label a screen reader can read, tap targets are at least 32 points, and no text is smaller than 11 points. Checked with axe-core on every screen of the test flow.
 - **Catalogue**: 16 products in six categories, sale and "new" badges, sale banner, rails for deals, new in, most loved, wishlist and recently viewed
 - **Search and filters**: free-text search across names, brands, descriptions and colours, category, on-sale and price filters, four sort orders
 - **Product pages**: colour swatches that recolour the product art, size picker with a friendly "pick a size first" check, quantity, low-stock warnings, reviews, related items

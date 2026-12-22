@@ -5,13 +5,13 @@ export const colors = {
   border: '#E2E6DF',
   text: '#13201C',
   textDim: '#5D6B66',
-  textMuted: '#9AA6A1',
+  textMuted: '#616E69',
   accent: '#0F766E',
   accentSoft: '#DDF1EE',
-  coral: '#F26B4E',
+  coral: '#B0482C',
   coralSoft: '#FDE7E1',
   gold: '#E0A526',
-  success: '#16A34A',
+  success: '#14813C',
   danger: '#DC2626',
 };
 

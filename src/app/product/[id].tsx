@@ -65,7 +65,7 @@ export default function ProductScreen() {
               <Text style={styles.label}>Colour: <Text style={{ color: colors.text }}>{color}</Text></Text>
               <View style={{ flexDirection: 'row', gap: 12 }}>
                 {p.colors.map((c) => (
-                  <Pressable key={c.name} onPress={() => setColor(c.name)} accessibilityLabel={`Colour ${c.name}`} style={[styles.swatchRing, color === c.name && { borderColor: colors.text }]}>
+                  <Pressable key={c.name} onPress={() => setColor(c.name)} accessibilityRole="button" accessibilityState={{ selected: color === c.name }} accessibilityLabel={`Colour ${c.name}`} style={[styles.swatchRing, color === c.name && { borderColor: colors.text }]}>
                     <View style={[styles.swatch, { backgroundColor: c.hex }]} />
                   </Pressable>
                 ))}

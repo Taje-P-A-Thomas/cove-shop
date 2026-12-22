@@ -71,11 +71,11 @@ export default function Cart() {
           <View style={styles.applied}>
             <Ionicons name="pricetag" size={16} color={colors.accent} />
             <Text style={{ flex: 1, color: colors.accent, fontWeight: '800' }}>{promo} · {PROMOS[promo]?.label}</Text>
-            <Pressable onPress={clearPromo} hitSlop={8} accessibilityLabel="Remove code"><Ionicons name="close" size={18} color={colors.accent} /></Pressable>
+            <Pressable style={{ minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' }} onPress={clearPromo} hitSlop={8} accessibilityLabel="Remove code"><Ionicons name="close" size={18} color={colors.accent} /></Pressable>
           </View>
         ) : (
           <View style={styles.promo}>
-            <TextInput value={code} onChangeText={(v) => { setCode(v); setCodeError(''); }} placeholder="Try COVE10" placeholderTextColor={colors.textMuted} autoCapitalize="characters" style={[styles.promoInput, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} onSubmitEditing={apply} />
+            <TextInput accessibilityLabel="Promo code" value={code} onChangeText={(v) => { setCode(v); setCodeError(''); }} placeholder="Try COVE10" placeholderTextColor={colors.textMuted} autoCapitalize="characters" style={[styles.promoInput, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} onSubmitEditing={apply} />
             <Pressable onPress={apply} disabled={!code.trim()} style={[styles.applyBtn, !code.trim() && { opacity: 0.4 }]}><Text style={styles.applyText}>Apply</Text></Pressable>
           </View>
         )}

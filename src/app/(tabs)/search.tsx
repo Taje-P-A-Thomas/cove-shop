@@ -52,8 +52,8 @@ export default function Search() {
         <Text style={styles.title}>Search</Text>
         <View style={styles.search}>
           <Ionicons name="search" size={18} color={colors.textMuted} />
-          <TextInput value={q} onChangeText={setQ} placeholder="Linen, speaker, sunscreen…" placeholderTextColor={colors.textMuted} style={[styles.input, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} returnKeyType="search" />
-          {q ? <Pressable onPress={() => setQ('')} hitSlop={8} accessibilityLabel="Clear search"><Ionicons name="close-circle" size={18} color={colors.textMuted} /></Pressable> : null}
+          <TextInput accessibilityLabel="Search products" value={q} onChangeText={setQ} placeholder="Linen, speaker, sunscreen…" placeholderTextColor={colors.textMuted} style={[styles.input, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]} returnKeyType="search" />
+          {q ? <Pressable style={{ minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' }} onPress={() => setQ('')} hitSlop={8} accessibilityLabel="Clear search"><Ionicons name="close-circle" size={18} color={colors.textMuted} /></Pressable> : null}
         </View>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ flexGrow: 0 }}>

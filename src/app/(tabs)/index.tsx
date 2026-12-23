@@ -8,6 +8,7 @@ import { Section, type IconName } from '../../components/ui';
 import { byId, categories, FREE_SHIP_OVER, products } from '../../lib/data';
 import { stageOf, stagesFor, useShop } from '../../lib/store';
 import { colors, money, shadow } from '../../lib/theme';
+import { Image as RNImage } from 'react-native';
 
 export default function Shop() {
   const insets = useSafeAreaInsets();
@@ -29,7 +30,10 @@ export default function Shop() {
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 120 }}>
       <View style={styles.top}>
         <View>
-          <Text style={styles.logo}>cove</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <RNImage source={require('../../../assets/logo.png')} style={{ width: 32, height: 32, borderRadius: 9 }} accessibilityLabel="Cove logo" />
+            <Text style={styles.logo}>cove</Text>
+          </View>
           <Text style={styles.sub}>Island-made goods, delivered</Text>
         </View>
         <Pressable onPress={() => router.navigate('/search')} style={styles.searchBtn} accessibilityLabel="Search"><Ionicons name="search" size={20} color={colors.text} /></Pressable>
@@ -85,19 +89,19 @@ const styles = StyleSheet.create({
   logo: { color: colors.accent, fontSize: 34, fontWeight: '900', letterSpacing: -1 },
   sub: { color: colors.textDim, fontSize: 13, marginTop: -2 },
   searchBtn: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', ...shadow },
-  hero: { borderRadius: 24, padding: 20, overflow: 'hidden' },
+  hero: { borderRadius: 29, padding: 20, overflow: 'hidden' },
   heroBlob: { position: 'absolute', width: 220, height: 220, borderRadius: 110, backgroundColor: 'rgba(255,255,255,0.12)', right: -60, top: -80 },
   heroKicker: { color: '#CCFBF1', fontWeight: '800', fontSize: 12, textTransform: 'uppercase', letterSpacing: 1 },
   heroTitle: { color: '#fff', fontSize: 26, fontWeight: '900', marginTop: 6, lineHeight: 31 },
   heroText: { color: '#E6FFFA', fontSize: 13, marginTop: 8, lineHeight: 18, maxWidth: 280 },
-  heroBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, marginTop: 14 },
+  heroBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, alignSelf: 'flex-start', backgroundColor: '#fff', borderRadius: 17, paddingHorizontal: 14, paddingVertical: 10, marginTop: 14 },
   heroBtnText: { color: colors.accent, fontWeight: '800' },
-  track: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderRadius: 18, padding: 14, marginTop: 14, ...shadow },
+  track: { flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: colors.surface, borderRadius: 22, padding: 14, marginTop: 14, ...shadow },
   trackIcon: { width: 42, height: 42, borderRadius: 21, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' },
   trackTitle: { color: colors.text, fontWeight: '800', fontSize: 15 },
   trackSub: { color: colors.textDim, fontSize: 12 },
   cat: { alignItems: 'center', gap: 6, width: 70 },
-  catIcon: { width: 62, height: 62, borderRadius: 22, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', ...shadow },
+  catIcon: { width: 62, height: 62, borderRadius: 26, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', ...shadow },
   catText: { color: colors.text, fontSize: 12, fontWeight: '700' },
   link: { color: colors.accent, fontWeight: '700' },
 });

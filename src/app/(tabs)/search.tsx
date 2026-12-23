@@ -88,10 +88,10 @@ export default function Search() {
 
 const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 30, fontWeight: '800', marginBottom: 12 },
-  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderRadius: 16, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border },
+  search: { flexDirection: 'row', alignItems: 'center', gap: 10, backgroundColor: colors.surface, borderRadius: 19, paddingHorizontal: 14, borderWidth: 1, borderColor: colors.border },
   input: { flex: 1, color: colors.text, fontSize: 15, paddingVertical: 13 },
   chips: { paddingHorizontal: 20, gap: 8, paddingVertical: 12, alignItems: 'center' },
-  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 18, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
+  chip: { paddingHorizontal: 14, paddingVertical: 8, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border },
   chipText: { color: colors.text, fontWeight: '700', fontSize: 13 },
   divider: { width: 1, height: 22, backgroundColor: colors.border, marginHorizontal: 4 },
   count: { color: colors.textDim, fontSize: 13, fontWeight: '600' },

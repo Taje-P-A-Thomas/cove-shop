@@ -74,7 +74,7 @@ export function IconButton({ icon, onPress, label, color = colors.text, bg = col
 
 const styles = StyleSheet.create({
   blob: { position: 'absolute', backgroundColor: 'rgba(255,255,255,0.12)' },
-  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 16, paddingVertical: 15, paddingHorizontal: 18, borderWidth: 1 },
+  btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderRadius: 19, paddingVertical: 15, paddingHorizontal: 18, borderWidth: 1 },
   btnText: { fontSize: 16, fontWeight: '800' },
   section: { color: colors.text, fontSize: 19, fontWeight: '800' },
   iconBtn: { width: 42, height: 42, borderRadius: 21, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: colors.border },

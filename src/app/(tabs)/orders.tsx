@@ -67,7 +67,7 @@ export default function Orders() {
 
 const styles = StyleSheet.create({
   title: { color: colors.text, fontSize: 30, fontWeight: '800', marginBottom: 16 },
-  card: { backgroundColor: colors.surface, borderRadius: 20, padding: 14, ...shadow },
+  card: { backgroundColor: colors.surface, borderRadius: 24, padding: 14, ...shadow },
   num: { color: colors.text, fontWeight: '800', fontSize: 16 },
   meta: { color: colors.textDim, fontSize: 13, marginTop: 2 },
   statusRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 12 },

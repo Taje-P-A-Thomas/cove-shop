@@ -39,7 +39,7 @@ export function ProductCard({ p, width, index = 0 }: { p: Product; width?: numbe
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: 20, padding: 6, ...shadow },
+  card: { backgroundColor: colors.surface, borderRadius: 24, padding: 6, ...shadow },
   heart: { position: 'absolute', top: 8, right: 8, width: 30, height: 30, borderRadius: 15, backgroundColor: 'rgba(255,255,255,0.92)', alignItems: 'center', justifyContent: 'center' },
   badge: { position: 'absolute', top: 8, left: 8, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8 },
   badgeText: { color: '#fff', fontSize: 11, fontWeight: '800' },

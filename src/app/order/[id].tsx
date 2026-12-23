@@ -142,7 +142,7 @@ const styles = StyleSheet.create({
   thanksIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center', marginBottom: 10 },
   thanksTitle: { color: colors.text, fontSize: 24, fontWeight: '800' },
   thanksSub: { color: colors.textDim, textAlign: 'center', marginTop: 4, lineHeight: 20 },
-  card: { backgroundColor: colors.surface, borderRadius: 20, padding: 16, ...shadow },
+  card: { backgroundColor: colors.surface, borderRadius: 24, padding: 16, ...shadow },
   cardTitle: { color: colors.text, fontSize: 17, fontWeight: '800', flexShrink: 1 },
   demo: { color: colors.textMuted, fontSize: 11, fontWeight: '700' },
   dot: { width: 30, height: 30, borderRadius: 15, borderWidth: 2, borderColor: colors.border, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },

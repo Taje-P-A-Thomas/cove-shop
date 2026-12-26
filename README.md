@@ -1,5 +1,7 @@
 # Cove · shopping app (concept app)
 
+![CI](https://github.com/Taje-P-A-Thomas/cove-shop/actions/workflows/ci.yml/badge.svg)
+
 A full shopping flow, from browsing a catalogue to tracking the parcel to the door: product pages with colours and sizes, a bag with promo codes, checkout with delivery options, and live order tracking with notifications. One React Native codebase for **Android, iPhone and web**.
 Concept project by **Taje Thomas**. Every product, brand and order is made up, and checkout is simulated: no card details are collected and no money moves.
 
@@ -98,3 +100,7 @@ eas build -p ios --profile preview
 ```
 
 `eas build` asks you to sign in to your Apple developer account and creates the certificates. When the build finishes, open its link on the iPhone to install. For TestFlight or the App Store, use `--profile production` and then `eas submit -p ios`.
+
+## Checks
+`npm test` runs the unit tests, `npm run lint` and `npm run format:check` run ESLint and Prettier, and `npm run typecheck` runs TypeScript.
+GitHub Actions runs all four on every push to main (the CI badge above).

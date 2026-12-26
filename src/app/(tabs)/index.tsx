@@ -14,6 +14,8 @@ export default function Shop() {
   const insets = useSafeAreaInsets();
   const { wishlist, recent, orders, now } = useShop();
   const deals = products.filter((p) => p.was);
+  // The banner's figure comes from the real sale prices, so it can't drift from the products.
+  const bestPct = Math.max(0, ...deals.map((p) => Math.floor((1 - p.price / (p.was || p.price)) * 100)));
   const fresh = products.filter((p) => p.isNew);
   const popular = [...products].sort((a, b) => b.reviewCount - a.reviewCount).slice(0, 6);
   const active = orders.find((o) => !o.cancelled && stageOf(o, now) < stagesFor(o).length - 1);
@@ -43,7 +45,7 @@ export default function Shop() {
         <LinearGradient colors={['#0F766E', '#14B8A6']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
           <View style={styles.heroBlob} />
           <Text style={styles.heroKicker}>Holiday sale</Text>
-          <Text style={styles.heroTitle}>Up to 20% off{'\n'}summer staples</Text>
+          <Text style={styles.heroTitle}>Up to {bestPct}% off{'\n'}island favourites</Text>
           <Text style={styles.heroText}>Use code COVE10 for another 10% off. Free delivery over {money(FREE_SHIP_OVER)}.</Text>
           <Pressable onPress={() => router.navigate({ pathname: '/search', params: { sale: '1' } })} style={styles.heroBtn}>
             <Text style={styles.heroBtnText}>Shop the sale</Text>

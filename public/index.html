@@ -32,6 +32,21 @@
 
   <body>
     <noscript> You need to enable JavaScript to run this app. </noscript>
-    <div id="root"></div>
+    <div id="root"><!-- First paint before the app's code arrives: the same header and sale banner the shop
+         page draws, so the page shows at once. React replaces this as soon as it starts. -->
+      <div id="cove-shell" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;width:100%;padding-top:12px">
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:0 20px;margin-bottom:16px">
+          <div><div style="display:flex;align-items:center;gap:8px"><img src="/icon-192.png" width="32" height="32" alt="" style="border-radius:9px"><span style="color:#0F766E;font-size:34px;font-weight:900;letter-spacing:-1px">cove</span></div>
+          <div style="color:#5D6B66;font-size:13px;margin-top:-2px">Island-made goods, delivered</div></div>
+        </div>
+        <div style="padding:0 20px"><div style="border-radius:29px;padding:20px;overflow:hidden;position:relative;background:linear-gradient(135deg,#0F766E,#14B8A6)">
+          <div style="color:#CCFBF1;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:1px">Holiday sale</div>
+          <div style="color:#fff;font-size:26px;font-weight:900;margin-top:6px;line-height:31px">Up to 20% off<br>island favourites</div>
+          <div style="color:#E6FFFA;font-size:13px;margin-top:8px;line-height:18px;max-width:280px">Use code COVE10 for another 10% off. Free delivery over J$15,000.</div>
+          <div style="display:inline-block;background:#fff;border-radius:17px;padding:10px 14px;margin-top:14px;color:#0F766E;font-weight:800">Shop the sale</div>
+        </div></div>
+      </div>
+      <script>if (location.pathname !== '/') document.getElementById('cove-shell').remove();</script>
+    </div>
   </body>
 </html>

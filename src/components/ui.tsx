@@ -1,3 +1,4 @@
+import { ProductIllo } from './ProductIllo';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import type { ReactNode } from 'react';
@@ -26,13 +27,12 @@ export function Initials({ name, color, size = 40 }: { name: string; color: stri
   );
 }
 
-export function ProductArt({ b, height = 120, radius = 18, iconSize = 40, style, iconColor }: { iconColor?: string; b: Product; height?: number; radius?: number; iconSize?: number; style?: StyleProp<ViewStyle> }) {
+export function ProductArt({ b, height = 120, radius = 18, style, iconColor }: { iconColor?: string; b: Product; height?: number; radius?: number; iconSize?: number; style?: StyleProp<ViewStyle> }) {
+  // A drawn picture of the item itself (see ProductIllo); the chosen colour tints it on the product page.
   return (
-    <LinearGradient colors={b.gradient} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[{ height, borderRadius: radius, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }, style]}>
-      <View style={[styles.blob, { width: height * 1.4, height: height * 1.4, borderRadius: height, top: -height * 0.7, right: -height * 0.5 }]} />
-      <View style={[styles.blob, { width: height, height: height, borderRadius: height, bottom: -height * 0.55, left: -height * 0.3 }]} />
-      <Ionicons name={b.icon as IconName} size={iconSize} color={iconColor || "rgba(255,255,255,0.95)"} />
-    </LinearGradient>
+    <View style={[{ height, borderRadius: radius, overflow: 'hidden', backgroundColor: b.gradient[1] }, style]}>
+      <ProductIllo p={b} tint={iconColor} />
+    </View>
   );
 }
 

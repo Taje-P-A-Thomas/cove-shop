@@ -71,7 +71,7 @@ export default function Cart() {
           <View style={styles.applied}>
             <Ionicons name="pricetag" size={16} color={colors.accent} />
             <Text style={{ flex: 1, color: colors.accent, fontWeight: '800' }}>{promo} · {PROMOS[promo]?.label}</Text>
-            <Pressable style={{ minWidth: 32, minHeight: 32, alignItems: 'center', justifyContent: 'center' }} onPress={clearPromo} hitSlop={8} accessibilityLabel="Remove code"><Ionicons name="close" size={18} color={colors.accent} /></Pressable>
+            <Pressable style={{ minWidth: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' }} onPress={clearPromo} hitSlop={8} accessibilityLabel="Remove code"><Ionicons name="close" size={18} color={colors.accent} /></Pressable>
           </View>
         ) : (
           <View style={styles.promo}>

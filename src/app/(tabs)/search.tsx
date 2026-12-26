@@ -16,6 +16,13 @@ const SORTS = [
 type Sort = (typeof SORTS)[number]['id'];
 const PRICES = [{ id: 'any', label: 'Any price', max: Infinity }, { id: 'u5', label: 'Under J$5k', max: 5000 }, { id: 'u10', label: 'Under J$10k', max: 10000 }] as const;
 
+/** A filter chip; defined once here so it isn't recreated on every render. */
+const Chip = ({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) => (
+  <Pressable onPress={onPress} style={[styles.chip, on && { backgroundColor: colors.text, borderColor: colors.text }]}>
+    <Text style={[styles.chipText, on && { color: '#fff' }]}>{label}</Text>
+  </Pressable>
+);
+
 export default function Search() {
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ cat?: string; sale?: string }>();
@@ -39,12 +46,6 @@ export default function Search() {
 
   const rows: (typeof products)[] = [];
   for (let i = 0; i < list.length; i += 2) rows.push(list.slice(i, i + 2));
-
-  const Chip = ({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) => (
-    <Pressable onPress={onPress} style={[styles.chip, on && { backgroundColor: colors.text, borderColor: colors.text }]}>
-      <Text style={[styles.chipText, on && { color: '#fff' }]}>{label}</Text>
-    </Pressable>
-  );
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top + 12 }}>

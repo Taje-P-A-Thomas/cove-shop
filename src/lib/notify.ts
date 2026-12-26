@@ -7,7 +7,12 @@ export const supported = Platform.OS !== 'web';
 
 if (supported) {
   Notifications.setNotificationHandler({
-    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+    handleNotification: async () => ({
+      shouldShowBanner: true,
+      shouldShowList: true,
+      shouldPlaySound: false,
+      shouldSetBadge: false,
+    }),
   });
 }
 
@@ -17,7 +22,10 @@ function ensure() {
   if (!granted) {
     granted = (async () => {
       if (Platform.OS === 'android') {
-        await Notifications.setNotificationChannelAsync('orders', { name: 'Order updates', importance: Notifications.AndroidImportance.DEFAULT });
+        await Notifications.setNotificationChannelAsync('orders', {
+          name: 'Order updates',
+          importance: Notifications.AndroidImportance.DEFAULT,
+        });
       }
       const cur = await Notifications.getPermissionsAsync();
       return cur.granted || (await Notifications.requestPermissionsAsync()).granted;
@@ -31,10 +39,19 @@ export async function scheduleOrderNotes(orderNumber: string, stageLabels: strin
   const ids: string[] = [];
   for (let i = 1; i < stageLabels.length; i++) {
     try {
-      ids.push(await Notifications.scheduleNotificationAsync({
-        content: { title: `Order ${orderNumber}: ${stageLabels[i]}`, body: i === stageLabels.length - 1 ? 'Enjoy your things! Tap to rate them.' : 'Tap to see where it is.' },
-        trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: stageSeconds * i, channelId: 'orders' },
-      }));
+      ids.push(
+        await Notifications.scheduleNotificationAsync({
+          content: {
+            title: `Order ${orderNumber}: ${stageLabels[i]}`,
+            body: i === stageLabels.length - 1 ? 'Enjoy your things! Tap to rate them.' : 'Tap to see where it is.',
+          },
+          trigger: {
+            type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL,
+            seconds: stageSeconds * i,
+            channelId: 'orders',
+          },
+        }),
+      );
     } catch {
       // never block an order on a notification
     }

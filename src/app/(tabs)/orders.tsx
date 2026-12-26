@@ -11,12 +11,18 @@ export default function Orders() {
   const insets = useSafeAreaInsets();
   const { orders, now, reset } = useShop();
   const askReset = () => {
-    if (Platform.OS === 'web') { if (window.confirm('Reset the demo bag, wishlist and orders?')) reset(); return; }
+    if (Platform.OS === 'web') {
+      if (window.confirm('Reset the demo bag, wishlist and orders?')) reset();
+      return;
+    }
     reset();
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 120 }}>
+    <ScrollView
+      style={{ flex: 1, backgroundColor: colors.bg }}
+      contentContainerStyle={{ paddingTop: insets.top + 12, paddingHorizontal: 20, paddingBottom: 120 }}
+    >
       <Text style={styles.title}>Orders</Text>
       {orders.length === 0 ? (
         <View style={styles.empty}>
@@ -34,12 +40,20 @@ export default function Orders() {
           const status = o.cancelled ? 'Cancelled' : stages[i].label;
           const tone = o.cancelled ? colors.danger : done ? colors.success : colors.accent;
           return (
-            <Pressable key={o.id} onPress={() => router.push(`/order/${o.id}`)} style={styles.card} accessibilityLabel={`Order ${o.number}`}>
+            <Pressable
+              key={o.id}
+              onPress={() => router.push(`/order/${o.id}`)}
+              style={styles.card}
+              accessibilityLabel={`Order ${o.number}`}
+            >
               <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
                 {first ? <ProductArt b={first} height={58} radius={14} iconSize={22} style={{ width: 58 }} /> : null}
                 <View style={{ flex: 1 }}>
                   <Text style={styles.num}>Order {o.number}</Text>
-                  <Text style={styles.meta}>{new Date(o.placedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} · {o.lines.reduce((a, l) => a + l.qty, 0)} items · {money(o.total)}</Text>
+                  <Text style={styles.meta}>
+                    {new Date(o.placedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ·{' '}
+                    {o.lines.reduce((a, l) => a + l.qty, 0)} items · {money(o.total)}
+                  </Text>
                 </View>
                 <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
               </View>
@@ -49,7 +63,9 @@ export default function Orders() {
               </View>
               {!o.cancelled ? (
                 <View style={styles.progress}>
-                  {stages.map((s, k) => <View key={s.key} style={[styles.seg, { backgroundColor: k <= i ? tone : colors.surface2 }]} />)}
+                  {stages.map((s, k) => (
+                    <View key={s.key} style={[styles.seg, { backgroundColor: k <= i ? tone : colors.surface2 }]} />
+                  ))}
                 </View>
               ) : null}
             </Pressable>
@@ -60,7 +76,9 @@ export default function Orders() {
         <Ionicons name="refresh" size={16} color={colors.textDim} />
         <Text style={{ color: colors.textDim, fontWeight: '700' }}>Reset demo data</Text>
       </Pressable>
-      <Text style={styles.foot}>Cove is a concept shop. Products, brands and orders are made up, and checkout is simulated.</Text>
+      <Text style={styles.foot}>
+        Cove is a concept shop. Products, brands and orders are made up, and checkout is simulated.
+      </Text>
     </ScrollView>
   );
 }

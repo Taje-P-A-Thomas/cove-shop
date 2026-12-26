@@ -10,7 +10,7 @@ export default function TabsLayout() {
   return (
     <Tabs
       screenOptions={{
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: '600' },
         headerShown: false,
         tabBarActiveTintColor: colors.accent,
         tabBarInactiveTintColor: colors.textMuted,
@@ -19,10 +19,36 @@ export default function TabsLayout() {
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Shop', tabBarIcon: ({ color, size }) => <Ionicons name="storefront" color={color as string} size={size} /> }} />
-      <Tabs.Screen name="search" options={{ title: 'Search', tabBarIcon: ({ color, size }) => <Ionicons name="search" color={color as string} size={size} /> }} />
-      <Tabs.Screen name="cart" options={{ title: 'Bag', tabBarBadge: count || undefined, tabBarIcon: ({ color, size }) => <Ionicons name="bag-handle" color={color as string} size={size} /> }} />
-      <Tabs.Screen name="orders" options={{ title: 'Orders', tabBarBadge: live || undefined, tabBarIcon: ({ color, size }) => <Ionicons name="cube" color={color as string} size={size} /> }} />
+      <Tabs.Screen
+        name="index"
+        options={{
+          title: 'Shop',
+          tabBarIcon: ({ color, size }) => <Ionicons name="storefront" color={color as string} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="search"
+        options={{
+          title: 'Search',
+          tabBarIcon: ({ color, size }) => <Ionicons name="search" color={color as string} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="cart"
+        options={{
+          title: 'Bag',
+          tabBarBadge: count || undefined,
+          tabBarIcon: ({ color, size }) => <Ionicons name="bag-handle" color={color as string} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="orders"
+        options={{
+          title: 'Orders',
+          tabBarBadge: live || undefined,
+          tabBarIcon: ({ color, size }) => <Ionicons name="cube" color={color as string} size={size} />,
+        }}
+      />
     </Tabs>
   );
 }

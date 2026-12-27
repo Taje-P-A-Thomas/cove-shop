@@ -7,6 +7,7 @@ import { cancelNotes, scheduleOrderNotes } from './notify';
 export type CartLine = { key: string; productId: string; color?: string; size?: string; qty: number };
 export type Address = { name: string; phone: string; line1: string; area: string; parish: string };
 export type OrderLine = CartLine & { name: string; price: number };
+export type PaypalPayment = { orderId: string; usd: number; checked: boolean };
 export type Order = {
   id: string;
   number: string;
@@ -17,7 +18,9 @@ export type Order = {
   total: number;
   deliveryId: DeliveryId;
   address: Address;
-  method: 'visa' | 'mc' | 'cod';
+  method: 'visa' | 'mc' | 'cod' | 'paypal';
+  /** Set when paid with PayPal (test sandbox). checked: PayPal confirmed it to the server. */
+  paypal?: PaypalPayment;
   promo?: string;
   placedAt: number;
   stageSeconds: number; // demo: how long each tracking stage lasts
@@ -38,6 +41,18 @@ export const PICKUP_STAGES = [
   { key: 'ready', label: 'Ready to collect', icon: 'storefront-outline' },
   { key: 'collected', label: 'Collected', icon: 'checkmark-done-outline' },
 ] as const;
+
+/** Each PayPal order id pays for one order only. */
+export const paypalUsed = (orders: Order[], orderId: string) => orders.some((o) => o.paypal?.orderId === orderId);
+
+/** How an order was paid, in words. */
+export function paymentLabel(o: Order) {
+  if (o.method === 'cod') return 'Cash on delivery';
+  if (o.method === 'paypal') {
+    return o.paypal?.checked ? 'PayPal sandbox (test, checked)' : 'PayPal sandbox (test, not server-checked)';
+  }
+  return o.method === 'visa' ? 'Visa 4242 (demo)' : 'Mastercard 5454 (demo)';
+}
 
 export const stagesFor = (o: Order) => (o.deliveryId === 'pickup' ? PICKUP_STAGES : STAGES);
 /** Which stage an order is on now. Demo orders move one stage every `stageSeconds`; the last stage waits for "delivered". */
@@ -143,7 +158,7 @@ type Store = {
   clearPromo: () => void;
   setAddress: (a: Address) => void;
   viewed: (productId: string) => void;
-  placeOrder: (deliveryId: DeliveryId, method: Order['method']) => Promise<Order>;
+  placeOrder: (deliveryId: DeliveryId, method: Order['method'], paypal?: PaypalPayment) => Promise<Order>;
   cancelOrder: (id: string) => Promise<void>;
   reorder: (id: string) => void;
   reset: () => Promise<void>;
@@ -250,9 +265,10 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     [],
   );
 
-  const placeOrder = useCallback(async (deliveryId: DeliveryId, method: Order['method']) => {
+  const placeOrder = useCallback(async (deliveryId: DeliveryId, method: Order['method'], paypal?: PaypalPayment) => {
     const s = ref.current;
     if (!s.cart.length) throw new Error('Your bag is empty');
+    if (paypal && paypalUsed(s.orders, paypal.orderId)) throw new Error('That PayPal payment was already used.');
     const p = priceCart(s.cart, s.promo, deliveryId);
     const order: Order = {
       id: 'o-' + uid(),
@@ -265,6 +281,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       deliveryId,
       address: s.address,
       method,
+      ...(paypal ? { paypal } : {}),
       promo: s.promo,
       placedAt: Date.now(),
       stageSeconds: 40,
@@ -292,7 +309,9 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       say(
         o.method === 'cod'
           ? 'Order cancelled'
-          : `Order cancelled. ${'J$' + o.total.toLocaleString()} refunded to your demo card.`,
+          : o.method === 'paypal'
+            ? 'Order cancelled. It was a PayPal sandbox test, so no real money moved.'
+            : `Order cancelled. ${'J$' + o.total.toLocaleString()} refunded to your demo card.`,
       );
     },
     [say],

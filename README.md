@@ -3,7 +3,7 @@
 ![CI](https://github.com/Taje-P-A-Thomas/cove-shop/actions/workflows/ci.yml/badge.svg)
 
 A full shopping flow, from browsing a catalogue to tracking the parcel to the door: product pages with colours and sizes, a bag with promo codes, checkout with delivery options, and live order tracking with notifications. One React Native codebase for **Android, iPhone and web**.
-Concept project by **Taje Thomas**. Every product, brand and order is made up, and checkout is simulated: no card details are collected and no money moves.
+Concept project by **Taje Thomas**. Every product, brand and order is made up, and checkout is simulated: no card details are collected and no money moves (the optional PayPal payment runs on PayPal's test sandbox only).
 
 | Shop | Product | Search | Bag | Checkout | Tracking | Orders |
 |---|---|---|---|---|---|---|
@@ -17,10 +17,30 @@ Concept project by **Taje Thomas**. Every product, brand and order is made up, a
 - **Search and filters**: free-text search across names, brands, descriptions and colours, category, on-sale and price filters, four sort orders
 - **Product pages**: colour swatches that recolour the product art, size picker with a friendly "pick a size first" check, quantity, low-stock warnings, reviews, related items
 - **Bag**: quantity steppers capped by stock, free-delivery progress bar, promo codes (COVE10, FREESHIP) with validation, savings summary, tab badge with the item count
-- **Checkout**: standard, express or in-store pickup with live delivery prices, editable delivery address, demo cards or cash on delivery, processing state
+- **Checkout**: standard, express or in-store pickup with live delivery prices, editable delivery address, demo cards or cash on delivery, processing state, and an optional PayPal test-sandbox payment (see below)
 - **Order tracking**: a timeline that moves on its own (Placed, Packed, Shipped, Out for delivery, Delivered; or Ready to collect for pickup), with a local notification at each step on the phone
 - **After the order**: cancel while it's still being packed (with a demo refund), buy again, order history with progress bars
 - Haptics, safe areas, deep-link-safe navigation, everything saved on the device
+
+## Pay with PayPal (test sandbox)
+
+Checkout can also offer **Pay with PayPal (test sandbox)** beside the demo cards and cash on delivery. It is a **test only**: it runs on PayPal's sandbox, where no real money moves, and every PayPal screen says so. The demo cards stay the default, and when no PayPal client ID is set the app works exactly as before.
+
+- **Prices:** the shop prices in J$, but PayPal takes US dollars, so the PayPal charge is worked out at a fixed demo rate (US$1 = J$160) and both amounts are shown at checkout.
+- **On the web preview:** PayPal's own buttons appear in the checkout page. After PayPal captures the test payment, the preview's server checks it with PayPal, then the order is placed.
+- **On a phone:** tapping **Pay with PayPal (test)** opens the web preview's PayPal page (`/paypal-checkout`) in the browser. After paying, the page sends you back into the app through its link scheme (`cove://paypal-return`), and the app checks the payment and places the order. The web preview's address is one constant, `WEB_PREVIEW_URL` in `src/lib/paypal.ts`. The phone shows the PayPal option when the build has the client ID or when the web preview's `/api/paypal-config` says PayPal is on.
+- **Server check:** `api/paypal-verify.ts` is a Vercel function that sits next to the static web export. It asks PayPal's sandbox API whether the order is COMPLETED, in US dollars, for the exact amount and for this checkout's reference. Without `PAYPAL_CLIENT_SECRET`, or if PayPal can't be reached, the payment is kept but marked **test, not server-checked** on the order. Each PayPal order id pays for one order only.
+
+| Variable | Where | What it does |
+|---|---|---|
+| `NEXT_PUBLIC_PAYPAL_CLIENT_ID` | Vercel (build time) | Public client ID of a PayPal sandbox app. `npm run build:web` passes it to Expo as `EXPO_PUBLIC_PAYPAL_CLIENT_ID`. Empty means no PayPal option. |
+| `EXPO_PUBLIC_PAYPAL_CLIENT_ID` | local builds | The same client ID, set directly. |
+| `PAYPAL_CLIENT_SECRET` | Vercel (server only) | Lets `api/paypal-verify` ask PayPal about a payment. Never put it in the app. |
+| `PAYPAL_ENV` | Vercel | Leave unset for the sandbox. |
+
+See `.env.example`. After changing a variable on Vercel, redeploy so the web build picks it up.
+
+**To test it:** at [developer.paypal.com](https://developer.paypal.com) open **Testing Tools > Sandbox Accounts**, use the sandbox **Personal** (buyer) account's email and password (or create one), and pay with that on the PayPal screen. Never use a real PayPal account.
 
 ## How it fits together
 ```
@@ -56,7 +76,7 @@ npx expo start --web
 ## Installable builds
 - **Android APK**: `.github/workflows/android-apk.yml` builds one on every push to `main` (see the `latest-apk` release).
 - EAS: `npx eas-cli@latest build -p android --profile preview`, or `-p ios` with an Apple Developer account.
-- Web preview: `npx expo export -p web` (a `vercel.json` is included).
+- Web preview: `npm run build:web` (runs `npx expo export -p web`; a `vercel.json` is included, with the PayPal functions in `api/`).
 
 ## Try it on any phone
 

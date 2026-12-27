@@ -1,11 +1,25 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Linking from 'expo-linking';
 import { Redirect, router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import PayPalButtons from '../components/PayPalButtons';
 import { Button, IconButton } from '../components/ui';
 import { DELIVERY, type DeliveryId } from '../lib/data';
 import { goBack } from '../lib/nav';
+import {
+  checkoutPageUrl,
+  checkPayment,
+  newPaymentRef,
+  RETURN_PATH,
+  rateText,
+  TEST_NOTE,
+  usdFromJmd,
+  usdText,
+  verifyUrl,
+} from '../lib/paypal';
+import { savePending, usePaypalAvailable } from '../lib/paypalCheckout';
 import { priceCart, useShop, type Address, type Order } from '../lib/store';
 import { colors, money, shadow } from '../lib/theme';
 
@@ -14,6 +28,12 @@ const PAY: { id: Order['method']; label: string; sub: string; icon: keyof typeof
   { id: 'mc', label: 'Mastercard •••• 5454', sub: 'Demo card', icon: 'card-outline' },
   { id: 'cod', label: 'Cash on delivery', sub: 'Pay the driver or at pickup', icon: 'cash-outline' },
 ];
+const PAYPAL: (typeof PAY)[number] = {
+  id: 'paypal',
+  label: 'Pay with PayPal (test sandbox)',
+  sub: 'Sandbox test account only · no real money',
+  icon: 'logo-paypal',
+};
 const FIELDS: { key: keyof Address; label: string; half?: boolean }[] = [
   { key: 'name', label: 'Full name' },
   { key: 'phone', label: 'Phone' },
@@ -31,10 +51,57 @@ export default function Checkout() {
   const [draft, setDraft] = useState<Address>(address);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const paypalOn = usePaypalAvailable();
+  const [paymentRef, setPaymentRef] = useState(() => newPaymentRef());
 
   if (!cart.length && !busy) return <Redirect href="/cart" />;
   const t = priceCart(cart, promo, delivery);
+  const usd = usdFromJmd(t.total);
   const addrOk = FIELDS.every((f) => draft[f.key].trim().length > 1);
+  const methods = paypalOn ? [...PAY, PAYPAL] : PAY;
+  const payingPaypal = paypalOn && method === 'paypal';
+  // On the web PayPal's own buttons sit in the page, in place of the Pay button.
+  const paypalInPage = payingPaypal && Platform.OS === 'web' && !busy;
+
+  // Saves an address being edited; false (with a message) when it isn't filled in.
+  const commitAddress = () => {
+    if (!editing) return true;
+    if (!addrOk) {
+      setError('Fill in every address field first.');
+      return false;
+    }
+    setAddress(draft);
+    setEditing(false);
+    return true;
+  };
+  const showOrder = (id: string) => {
+    if (router.canDismiss()) router.dismissAll();
+    router.replace({ pathname: '/order/[id]', params: { id, fresh: '1' } });
+  };
+  // Web: PayPal's buttons have captured the payment; the server checks it, then the order is placed.
+  const paidWithPaypal = async (orderId: string, paidUsd: number, ref: string) => {
+    setBusy(true);
+    setError('');
+    try {
+      if (paidUsd !== usd) throw new Error('Your total changed while PayPal was open. Nothing was ordered.');
+      const check = await checkPayment({ orderId, usd: paidUsd, ref }, { url: verifyUrl(Platform.OS) });
+      if (!check.ok) throw new Error(`PayPal didn't confirm this payment (${check.reason}). Nothing was ordered.`);
+      const order = await placeOrder(delivery, 'paypal', { orderId, usd: paidUsd, checked: check.checked });
+      showOrder(order.id);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+      setPaymentRef(newPaymentRef());
+      setBusy(false);
+    }
+  };
+  // Phone: PayPal runs on the web preview's page in the browser, which sends the buyer back here.
+  const openPaypal = async () => {
+    if (!commitAddress()) return;
+    setError('');
+    const ref = newPaymentRef();
+    await savePending({ ref, usd, total: t.total, deliveryId: delivery });
+    await Linking.openURL(checkoutPageUrl(usd, ref, Linking.createURL(RETURN_PATH)));
+  };
 
   const saveAddr = () => {
     if (!addrOk) return;
@@ -42,21 +109,17 @@ export default function Checkout() {
     setEditing(false);
   };
   const place = async () => {
-    if (editing) {
-      if (!addrOk) {
-        setError('Fill in every address field first.');
-        return;
-      }
-      setAddress(draft);
-      setEditing(false);
+    if (payingPaypal) {
+      openPaypal().catch(() => setError("PayPal didn't open. Try again, or pick a demo card."));
+      return;
     }
+    if (!commitAddress()) return;
     setBusy(true);
     setError('');
     try {
       await new Promise((r) => setTimeout(r, method === 'cod' ? 600 : 1500));
-      const order = await placeOrder(delivery, method);
-      if (router.canDismiss()) router.dismissAll();
-      router.replace({ pathname: '/order/[id]', params: { id: order.id, fresh: '1' } });
+      const order = await placeOrder(delivery, method === 'paypal' ? 'visa' : method);
+      showOrder(order.id);
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
       setBusy(false);
@@ -72,7 +135,10 @@ export default function Checkout() {
         <IconButton icon="chevron-back" label="Back" onPress={goBack} />
         <Text style={styles.headTitle}>Checkout</Text>
       </View>
-      <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 170 }} keyboardShouldPersistTaps="handled">
+      <ScrollView
+        contentContainerStyle={{ padding: 20, paddingBottom: paypalInPage ? 40 + insets.bottom : 170 }}
+        keyboardShouldPersistTaps="handled"
+      >
         <Text style={styles.label}>Delivery</Text>
         <View style={{ gap: 10 }}>
           {DELIVERY.map((d) => {
@@ -164,7 +230,7 @@ export default function Checkout() {
 
         <Text style={styles.label}>Payment</Text>
         <View style={{ gap: 10 }}>
-          {PAY.map((m) => {
+          {methods.map((m) => {
             const on = method === m.id;
             return (
               <Pressable
@@ -187,7 +253,15 @@ export default function Checkout() {
         </View>
         <View style={styles.note}>
           <Ionicons name="information-circle-outline" size={18} color={colors.textDim} />
-          <Text style={styles.noteText}>Demo checkout. No card details are collected and no money moves.</Text>
+          <Text style={styles.noteText}>
+            {payingPaypal
+              ? `${TEST_NOTE} PayPal charges ${usdText(usd)} for ${money(t.total)} (${rateText()}). ${
+                  Platform.OS === 'web'
+                    ? 'Log in with a PayPal sandbox buyer account.'
+                    : 'PayPal opens in your browser, then brings you back here.'
+                }`
+              : 'Demo checkout. No card details are collected and no money moves.'}
+          </Text>
         </View>
 
         <View style={[styles.card, { marginTop: 18 }]}>
@@ -196,20 +270,47 @@ export default function Checkout() {
           <Row label="Delivery" value={t.delivery ? money(t.delivery) : 'Free'} />
           <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 8 }} />
           <Row label="Total" value={money(t.total)} bold />
+          {payingPaypal ? <Row label="PayPal test charge" value={usdText(usd)} /> : null}
         </View>
-        {error ? <Text style={styles.error}>{error}</Text> : null}
+        {error ? (
+          <Text style={styles.error} accessibilityLiveRegion="polite">
+            {error}
+          </Text>
+        ) : null}
+        {paypalInPage ? (
+          <View style={{ marginTop: 18 }}>
+            <PayPalButtons
+              key={paymentRef}
+              usd={usd}
+              description={`Cove order (test) · ${money(t.total)}`}
+              paymentRef={paymentRef}
+              beforeCreate={commitAddress}
+              onPaid={paidWithPaypal}
+              onCancel={() => setError('PayPal was closed before paying. Nothing was ordered.')}
+              onError={() => setError("PayPal couldn't finish the payment. Nothing was ordered. Try again.")}
+            />
+          </View>
+        ) : null}
       </ScrollView>
 
-      <View style={[styles.bottom, { paddingBottom: insets.bottom + 14 }]}>
-        <Button
-          title={
-            busy ? 'Placing order…' : method === 'cod' ? `Place order · ${money(t.total)}` : `Pay ${money(t.total)}`
-          }
-          icon={busy ? undefined : 'lock-closed'}
-          onPress={place}
-          loading={busy}
-        />
-      </View>
+      {paypalInPage ? null : (
+        <View style={[styles.bottom, { paddingBottom: insets.bottom + 14 }]}>
+          <Button
+            title={
+              busy
+                ? 'Placing order…'
+                : payingPaypal
+                  ? `Pay ${usdText(usd)} with PayPal (test)`
+                  : method === 'cod'
+                    ? `Place order · ${money(t.total)}`
+                    : `Pay ${money(t.total)}`
+            }
+            icon={busy ? undefined : payingPaypal ? 'logo-paypal' : 'lock-closed'}
+            onPress={place}
+            loading={busy}
+          />
+        </View>
+      )}
     </KeyboardAvoidingView>
   );
 }

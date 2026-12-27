@@ -6,7 +6,7 @@ import { Button, IconButton, ProductArt, type IconName } from '../../components/
 import { byId, DELIVERY } from '../../lib/data';
 import { goBack } from '../../lib/nav';
 import { supported as notesSupported } from '../../lib/notify';
-import { stageOf, stagesFor, useShop } from '../../lib/store';
+import { paymentLabel, stageOf, stagesFor, useShop } from '../../lib/store';
 import { colors, money, shadow } from '../../lib/theme';
 
 export default function OrderScreen() {
@@ -36,7 +36,7 @@ export default function OrderScreen() {
   const doCancel = () => cancelOrder(o.id);
   const askCancel = () => {
     const msg =
-      o.method === 'cod'
+      o.method === 'cod' || o.method === 'paypal'
         ? `Cancel order ${o.number}?`
         : `Cancel order ${o.number}? ${money(o.total)} goes back to your demo card.`;
     if (Platform.OS === 'web') {
@@ -73,7 +73,9 @@ export default function OrderScreen() {
             <Text style={styles.thanksSub}>
               {o.method === 'cod'
                 ? `Pay ${money(o.total)} ${o.deliveryId === 'pickup' ? 'when you collect' : 'when it arrives'}.`
-                : `${money(o.total)} paid with your demo card.`}{' '}
+                : o.method === 'paypal'
+                  ? `${money(o.total)} paid as a PayPal sandbox test (no real money).`
+                  : `${money(o.total)} paid with your demo card.`}{' '}
               {notesSupported ? "We'll send a notification at each step." : 'Watch it move below.'}
             </Text>
           </View>
@@ -161,16 +163,7 @@ export default function OrderScreen() {
           {o.discount ? <Row label={`Code ${o.promo}`} value={`-${money(o.discount)}`} /> : null}
           <Row label={opt.name} value={o.delivery ? money(o.delivery) : 'Free'} />
           <Row label="Total" value={money(o.total)} bold />
-          <Row
-            label="Payment"
-            value={
-              o.method === 'cod'
-                ? 'Cash on delivery'
-                : o.method === 'visa'
-                  ? 'Visa 4242 (demo)'
-                  : 'Mastercard 5454 (demo)'
-            }
-          />
+          <Row label="Payment" value={paymentLabel(o)} />
         </View>
 
         {o.deliveryId !== 'pickup' ? (

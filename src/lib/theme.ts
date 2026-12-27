@@ -23,4 +23,5 @@ export const shadow = {
   elevation: 3,
 };
 
-export const money = (n: number) => 'J$' + Math.round(n).toLocaleString('en-US');
+// Jamaican dollars, with digits grouped the way the device's own region writes them.
+export const money = (n: number) => 'J$' + Math.round(n).toLocaleString();

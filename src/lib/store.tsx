@@ -292,7 +292,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       say(
         o.method === 'cod'
           ? 'Order cancelled'
-          : `Order cancelled. ${'J$' + o.total.toLocaleString('en-US')} refunded to your demo card.`,
+          : `Order cancelled. ${'J$' + o.total.toLocaleString()} refunded to your demo card.`,
       );
     },
     [say],

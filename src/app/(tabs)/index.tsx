@@ -6,19 +6,22 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ProductCard } from '../../components/ProductCard';
 import { Section, type IconName } from '../../components/ui';
 import { byId, categories, FREE_SHIP_OVER, products } from '../../lib/data';
-import { stageOf, stagesFor, useShop } from '../../lib/store';
+import { useAllOrders } from '../../lib/account';
+import { isActive, stageOf, stagesFor, statusText } from '../../lib/orderView';
+import { useShop } from '../../lib/store';
 import { colors, money, shadow } from '../../lib/theme';
 import { Image as RNImage } from 'react-native';
 
 export default function Shop() {
   const insets = useSafeAreaInsets();
-  const { wishlist, recent, orders, now } = useShop();
+  const { wishlist, recent, now } = useShop();
+  const orders = useAllOrders();
   const deals = products.filter((p) => p.was);
   // The banner's figure comes from the real sale prices, so it can't drift from the products.
   const bestPct = Math.max(0, ...deals.map((p) => Math.floor((1 - p.price / (p.was || p.price)) * 100)));
   const fresh = products.filter((p) => p.isNew);
   const popular = [...products].sort((a, b) => b.reviewCount - a.reviewCount).slice(0, 6);
-  const active = orders.find((o) => !o.cancelled && stageOf(o, now) < stagesFor(o).length - 1);
+  const active = orders.find((o) => isActive(o, now));
   const saved = wishlist.map(byId).filter(Boolean);
   const seen = recent.map(byId).filter(Boolean);
 
@@ -85,7 +88,7 @@ export default function Shop() {
               />
             </View>
             <View style={{ flex: 1 }}>
-              <Text style={styles.trackTitle}>{stagesFor(active)[stageOf(active, now)].label}</Text>
+              <Text style={styles.trackTitle}>{statusText(active, now)}</Text>
               <Text style={styles.trackSub}>Order {active.number} · tap to track</Text>
             </View>
             <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />

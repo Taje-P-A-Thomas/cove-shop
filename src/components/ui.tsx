@@ -76,17 +76,19 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const bg = variant === 'primary' ? colors.accent : 'transparent';
-  const fg = variant === 'primary' ? '#fff' : variant === 'danger' ? colors.danger : colors.accent;
+  // Colour by meaning: one teal for the main action, calm neutral for secondary ones, red only to destroy.
+  const fg = variant === 'primary' ? '#fff' : variant === 'danger' ? colors.dangerText : colors.text;
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled || loading}
       accessibilityRole="button"
+      accessibilityState={{ disabled: !!(disabled || loading), busy: !!loading }}
       style={({ pressed }) => [
         styles.btn,
         {
           backgroundColor: bg,
-          borderColor: variant === 'primary' ? bg : variant === 'danger' ? '#C2413A55' : colors.border,
+          borderColor: variant === 'primary' ? bg : variant === 'danger' ? `${colors.danger}66` : colors.border,
         },
         (disabled || loading) && { opacity: 0.45 },
         pressed && { opacity: 0.85 },
@@ -132,6 +134,7 @@ export function IconButton({
     <Pressable
       onPress={onPress}
       accessibilityLabel={label}
+      accessibilityRole="button"
       hitSlop={6}
       style={[styles.iconBtn, { backgroundColor: bg }]}
     >
@@ -150,14 +153,15 @@ const styles = StyleSheet.create({
     borderRadius: 19,
     paddingVertical: 15,
     paddingHorizontal: 18,
+    minHeight: 44,
     borderWidth: 1,
   },
   btnText: { fontSize: 16, fontWeight: '800' },
   section: { color: colors.text, fontSize: 19, fontWeight: '800' },
   iconBtn: {
-    width: 42,
-    height: 42,
-    borderRadius: 21,
+    width: 44,
+    height: 44,
+    borderRadius: 22,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,

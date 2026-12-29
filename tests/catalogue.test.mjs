@@ -69,7 +69,7 @@ describe('order notifications', () => {
     assert.equal(reqs[0].content.title, 'Order CV-1: Packed');
     assert.equal(reqs[0].trigger.seconds, 20);
     assert.equal(reqs.at(-1).content.body, 'Enjoy your things! Tap to rate them.');
-    assert.equal(reqs.at(-1).trigger.seconds, 80);
+    assert.equal(reqs.at(-1).trigger.seconds, 20 * (labels.length - 1));
   });
 
   it('cancels scheduled updates', async () => {

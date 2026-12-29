@@ -1,66 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Haptics from 'expo-haptics';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { byId, DELIVERY, FREE_SHIP_OVER, PROMOS, type DeliveryId } from './data';
+import { byId, PROMOS, type DeliveryId } from './data';
 import { cancelNotes, scheduleOrderNotes } from './notify';
+import { paypalUsed, stagesFor } from './orderView';
+import { priceLines } from './pricing';
+import type { Address, CartLine, Order, PaypalPayment } from './types';
 
-export type CartLine = { key: string; productId: string; color?: string; size?: string; qty: number };
-export type Address = { name: string; phone: string; line1: string; area: string; parish: string };
-export type OrderLine = CartLine & { name: string; price: number };
-export type PaypalPayment = { orderId: string; usd: number; checked: boolean };
-export type Order = {
-  id: string;
-  number: string;
-  lines: OrderLine[];
-  subtotal: number;
-  discount: number;
-  delivery: number;
-  total: number;
-  deliveryId: DeliveryId;
-  address: Address;
-  method: 'visa' | 'mc' | 'cod' | 'paypal';
-  /** Set when paid with PayPal (test sandbox). checked: PayPal confirmed it to the server. */
-  paypal?: PaypalPayment;
-  promo?: string;
-  placedAt: number;
-  stageSeconds: number; // demo: how long each tracking stage lasts
-  cancelled?: boolean;
-  noteIds: string[];
-};
-
-export const STAGES = [
-  { key: 'placed', label: 'Order placed', icon: 'receipt-outline' },
-  { key: 'packed', label: 'Packed', icon: 'cube-outline' },
-  { key: 'shipped', label: 'Shipped', icon: 'airplane-outline' },
-  { key: 'out', label: 'Out for delivery', icon: 'bicycle-outline' },
-  { key: 'delivered', label: 'Delivered', icon: 'home-outline' },
-] as const;
-export const PICKUP_STAGES = [
-  { key: 'placed', label: 'Order placed', icon: 'receipt-outline' },
-  { key: 'packed', label: 'Being packed', icon: 'cube-outline' },
-  { key: 'ready', label: 'Ready to collect', icon: 'storefront-outline' },
-  { key: 'collected', label: 'Collected', icon: 'checkmark-done-outline' },
-] as const;
-
-/** Each PayPal order id pays for one order only. */
-export const paypalUsed = (orders: Order[], orderId: string) => orders.some((o) => o.paypal?.orderId === orderId);
-
-/** How an order was paid, in words. */
-export function paymentLabel(o: Order) {
-  if (o.method === 'cod') return 'Cash on delivery';
-  if (o.method === 'paypal') {
-    return o.paypal?.checked ? 'PayPal sandbox (test, checked)' : 'PayPal sandbox (test, not server-checked)';
-  }
-  return o.method === 'visa' ? 'Visa 4242 (demo)' : 'Mastercard 5454 (demo)';
-}
-
-export const stagesFor = (o: Order) => (o.deliveryId === 'pickup' ? PICKUP_STAGES : STAGES);
-/** Which stage an order is on now. Demo orders move one stage every `stageSeconds`; the last stage waits for "delivered". */
-export function stageOf(o: Order, now = Date.now()) {
-  const n = stagesFor(o).length;
-  if (o.cancelled) return -1;
-  return Math.min(n - 1, Math.floor((now - o.placedAt) / (o.stageSeconds * 1000)));
-}
+export type { Address, CartLine, Order, OrderLine, PaypalPayment } from './types';
+export { paymentLabel, paypalUsed, PICKUP_STAGES, STAGES, stageOf, stagesFor } from './orderView';
 
 const KEY = 'cove:v1';
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -118,26 +66,13 @@ function seed(): Saved {
   };
 }
 
+/** The bag's totals at the catalogue's prices (the shop's server re-prices it at checkout). */
 export function priceCart(cart: CartLine[], promoCode: string | undefined, deliveryId: DeliveryId) {
-  const subtotal = cart.reduce((a, l) => a + (byId(l.productId)?.price || 0) * l.qty, 0);
-  const promo = promoCode ? PROMOS[promoCode] : undefined;
-  const discount = promo?.pct ? Math.round((subtotal * promo.pct) / 100) : 0;
-  const option = DELIVERY.find((d) => d.id === deliveryId)!;
-  const free = promo?.freeShip || subtotal - discount >= FREE_SHIP_OVER;
-  const delivery = option.fee && !free ? option.fee : 0;
-  const savings = cart.reduce((a, l) => {
+  const lines = cart.map((l) => {
     const p = byId(l.productId);
-    return a + (p?.was ? (p.was - p.price) * l.qty : 0);
-  }, 0);
-  return {
-    subtotal,
-    discount,
-    delivery,
-    total: subtotal - discount + delivery,
-    count: cart.reduce((a, l) => a + l.qty, 0),
-    toFree: Math.max(0, FREE_SHIP_OVER - (subtotal - discount)),
-    savings,
-  };
+    return { price: p?.price ?? 0, was: p?.was, qty: l.qty };
+  });
+  return priceLines(lines, promoCode, deliveryId);
 }
 
 type Store = {
@@ -160,6 +95,8 @@ type Store = {
   viewed: (productId: string) => void;
   placeOrder: (deliveryId: DeliveryId, method: Order['method'], paypal?: PaypalPayment) => Promise<Order>;
   cancelOrder: (id: string) => Promise<void>;
+  /** Empties the bag and its promo code (after the shop's server has taken the order). */
+  clearBag: () => void;
   reorder: (id: string) => void;
   reset: () => Promise<void>;
   say: (t: string) => void;
@@ -206,7 +143,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
   const add = useCallback(
     (productId: string, { color, size, qty = 1 }: { color?: string; size?: string; qty?: number }) => {
       const p = byId(productId);
-      if (!p) return;
+      if (!p || p.stock < 1) return;
       const key = lineKey(productId, color, size);
       setSaved((cur) => {
         const existing = cur.cart.find((l) => l.key === key);
@@ -317,6 +254,8 @@ export function ShopProvider({ children }: { children: ReactNode }) {
     [say],
   );
 
+  const clearBag = useCallback(() => setSaved((cur) => ({ ...cur, cart: [], promo: undefined })), []);
+
   const reorder = useCallback(
     (id: string) => {
       const o = ref.current.orders.find((x) => x.id === id);
@@ -348,6 +287,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       viewed,
       placeOrder,
       cancelOrder,
+      clearBag,
       reorder,
       reset,
       say,
@@ -367,6 +307,7 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       viewed,
       placeOrder,
       cancelOrder,
+      clearBag,
       reorder,
       reset,
       say,

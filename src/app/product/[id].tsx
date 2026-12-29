@@ -41,7 +41,9 @@ export default function ProductScreen() {
   const inBag = cart.filter((l) => l.productId === p.id).reduce((a, l) => a + l.qty, 0);
   const swatch = p.colors?.find((c) => c.name === color);
 
+  const soldOut = p.stock === 0;
   const addToBag = () => {
+    if (soldOut) return;
     if (p.sizes && !size) {
       setSizeError(true);
       return;
@@ -86,8 +88,9 @@ export default function ProductScreen() {
               {p.rating.toFixed(1)} · {p.reviewCount} reviews
             </Text>
           </View>
-          <Text style={[styles.stock, p.stock <= 5 && { color: colors.coral }]}>
-            {p.stock <= 5 ? `Only ${p.stock} left` : 'In stock'} · free delivery over {money(FREE_SHIP_OVER)}
+          <Text style={[styles.stock, p.stock <= 5 && { color: p.stock ? colors.warning : colors.dangerText }]}>
+            {p.stock === 0 ? 'Sold out for now' : p.stock <= 5 ? `Only ${p.stock} left` : 'In stock'} · free delivery
+            over {money(FREE_SHIP_OVER)}
           </Text>
 
           {p.colors ? (
@@ -114,7 +117,7 @@ export default function ProductScreen() {
 
           {p.sizes ? (
             <>
-              <Text style={[styles.label, sizeError && { color: colors.coral }]}>
+              <Text style={[styles.label, sizeError && { color: colors.dangerText }]}>
                 {sizeError ? 'Pick a size first' : 'Size'}
                 {size ? <Text style={{ color: colors.text }}>: {size}</Text> : null}
               </Text>
@@ -130,7 +133,7 @@ export default function ProductScreen() {
                     style={[
                       styles.size,
                       size === s && { backgroundColor: colors.text, borderColor: colors.text },
-                      sizeError && !size && { borderColor: colors.coral },
+                      sizeError && !size && { borderColor: colors.danger },
                     ]}
                   >
                     <Text style={[styles.sizeText, size === s && { color: '#fff' }]}>{s}</Text>
@@ -209,7 +212,12 @@ export default function ProductScreen() {
           </Text>
         </View>
         {inBag ? <IconButton icon="bag-handle" label="Go to bag" onPress={() => router.navigate('/cart')} /> : null}
-        <Button title="Add to bag" icon="bag-add" onPress={addToBag} />
+        <Button
+          title={soldOut ? 'Sold out' : 'Add to bag'}
+          icon={soldOut ? undefined : 'bag-add'}
+          onPress={addToBag}
+          disabled={soldOut}
+        />
       </View>
     </View>
   );

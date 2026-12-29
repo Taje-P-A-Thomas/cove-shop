@@ -1,11 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { AddressCard, addressComplete, ChoiceRow, checkoutStyles, Note, TotalRow } from '../components/CheckoutParts';
 import PayPalButtons from '../components/PayPalButtons';
-import { Button, IconButton } from '../components/ui';
+import { Button, IconButton, type IconName } from '../components/ui';
+import { useAccount } from '../lib/account';
+import { ApiFailure, failureText, type NewOrder } from '../lib/api';
 import { DELIVERY, type DeliveryId } from '../lib/data';
 import { goBack } from '../lib/nav';
 import {
@@ -20,10 +23,12 @@ import {
   verifyUrl,
 } from '../lib/paypal';
 import { savePending, usePaypalAvailable } from '../lib/paypalCheckout';
-import { priceCart, useShop, type Address, type Order } from '../lib/store';
-import { colors, money, shadow } from '../lib/theme';
+import { priceCart, useShop } from '../lib/store';
+import { colors, money } from '../lib/theme';
+import type { Address, Order } from '../lib/types';
+import { bagLines, useServerQuote } from '../lib/useServerQuote';
 
-const PAY: { id: Order['method']; label: string; sub: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+const PAY: { id: Order['method']; label: string; sub: string; icon: IconName }[] = [
   { id: 'visa', label: 'Visa •••• 4242', sub: 'Demo card', icon: 'card' },
   { id: 'mc', label: 'Mastercard •••• 5454', sub: 'Demo card', icon: 'card-outline' },
   { id: 'cod', label: 'Cash on delivery', sub: 'Pay the driver or at pickup', icon: 'cash-outline' },
@@ -34,17 +39,17 @@ const PAYPAL: (typeof PAY)[number] = {
   sub: 'Sandbox test account only · no real money',
   icon: 'logo-paypal',
 };
-const FIELDS: { key: keyof Address; label: string; half?: boolean }[] = [
-  { key: 'name', label: 'Full name' },
-  { key: 'phone', label: 'Phone' },
-  { key: 'line1', label: 'Street address' },
-  { key: 'area', label: 'Area', half: true },
-  { key: 'parish', label: 'Parish', half: true },
-];
+const DELIVERY_ICON: Record<DeliveryId, IconName> = {
+  standard: 'car-outline',
+  express: 'flash-outline',
+  pickup: 'storefront-outline',
+};
+const s = checkoutStyles;
 
 export default function Checkout() {
   const insets = useSafeAreaInsets();
-  const { cart, promo, address, setAddress, placeOrder } = useShop();
+  const { cart, promo, address, setAddress, placeOrder, clearBag, say } = useShop();
+  const account = useAccount();
   const [delivery, setDelivery] = useState<DeliveryId>('standard');
   const [method, setMethod] = useState<Order['method']>('visa');
   const [editing, setEditing] = useState(false);
@@ -53,78 +58,171 @@ export default function Checkout() {
   const [error, setError] = useState('');
   const paypalOn = usePaypalAvailable();
   const [paymentRef, setPaymentRef] = useState(() => newPaymentRef());
+  // The server order waiting for this bag's PayPal payment, reused while the bag stays the same.
+  const awaiting = useRef<{ key: string; order: Order } | null>(null);
+
+  const serverMode = !!account.user && account.server !== 'offline';
+  const { quote, problem } = useServerQuote(cart, promo, delivery, account.server !== 'offline');
 
   if (!cart.length && !busy) return <Redirect href="/cart" />;
-  const t = priceCart(cart, promo, delivery);
-  const usd = usdFromJmd(t.total);
-  const addrOk = FIELDS.every((f) => draft[f.key].trim().length > 1);
+  const t = quote ?? priceCart(cart, promo, delivery);
+  const usd = quote?.usd ?? usdFromJmd(t.total);
+  const stockProblems = quote?.problems ?? [];
   const methods = paypalOn ? [...PAY, PAYPAL] : PAY;
   const payingPaypal = paypalOn && method === 'paypal';
   // On the web PayPal's own buttons sit in the page, in place of the Pay button.
   const paypalInPage = payingPaypal && Platform.OS === 'web' && !busy;
 
-  // Saves an address being edited; false (with a message) when it isn't filled in.
-  const commitAddress = () => {
-    if (!editing) return true;
-    if (!addrOk) {
+  // The address to send: the one being edited (saved first) or the saved one. Null when incomplete.
+  const commitAddress = (): Address | null => {
+    if (!editing) return address;
+    if (!addressComplete(draft)) {
       setError('Fill in every address field first.');
-      return false;
+      return null;
     }
     setAddress(draft);
     setEditing(false);
-    return true;
+    return draft;
   };
+  const orderBody = (m: Order['method'], addr: Address): NewOrder => ({
+    lines: bagLines(cart),
+    promo,
+    deliveryId: delivery,
+    method: m,
+    address: delivery === 'pickup' ? undefined : addr,
+    expectedTotal: t.total,
+  });
   const showOrder = (id: string) => {
     if (router.canDismiss()) router.dismissAll();
     router.replace({ pathname: '/order/[id]', params: { id, fresh: '1' } });
   };
-  // Web: PayPal's buttons have captured the payment; the server checks it, then the order is placed.
+  const offline = (e: unknown) => e instanceof ApiFailure && e.offline;
+
+  // Signed in: the server PayPal order for this bag (made once, then reused). Null means use the phone.
+  const serverPaypalOrder = async (addr: Address) => {
+    if (!serverMode) return null;
+    const body = orderBody('paypal', addr);
+    const key = JSON.stringify(body);
+    if (awaiting.current?.key === key) return awaiting.current.order;
+    const stale = awaiting.current;
+    if (stale) account.cancelOrder(stale.order.id).catch(() => {});
+    try {
+      const order = await account.placeOrder(body);
+      awaiting.current = { key, order };
+      return order;
+    } catch (e) {
+      if (offline(e)) return null;
+      throw e;
+    }
+  };
+
+  // Web: runs before PayPal opens. Tells the buttons which amount and reference to charge.
+  const beforePaypal = async () => {
+    const addr = commitAddress();
+    if (!addr) return false;
+    try {
+      const order = await serverPaypalOrder(addr);
+      return order?.server?.usd && order.server.paymentRef
+        ? { usd: order.server.usd, ref: order.server.paymentRef }
+        : true;
+    } catch (e) {
+      setError(failureText(e));
+      return false;
+    }
+  };
+  // Web: PayPal's buttons have captured the payment; the server checks it, then the order counts.
   const paidWithPaypal = async (orderId: string, paidUsd: number, ref: string) => {
     setBusy(true);
     setError('');
     try {
+      const server = awaiting.current?.order;
+      if (server && server.server?.paymentRef === ref) {
+        const paid = await account.payOrder(server.id, orderId);
+        awaiting.current = null;
+        clearBag();
+        showOrder(paid.id);
+        return;
+      }
       if (paidUsd !== usd) throw new Error('Your total changed while PayPal was open. Nothing was ordered.');
       const check = await checkPayment({ orderId, usd: paidUsd, ref }, { url: verifyUrl(Platform.OS) });
       if (!check.ok) throw new Error(`PayPal didn't confirm this payment (${check.reason}). Nothing was ordered.`);
       const order = await placeOrder(delivery, 'paypal', { orderId, usd: paidUsd, checked: check.checked });
       showOrder(order.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+      setError(failureText(e));
       setPaymentRef(newPaymentRef());
       setBusy(false);
     }
   };
   // Phone: PayPal runs on the web preview's page in the browser, which sends the buyer back here.
   const openPaypal = async () => {
-    if (!commitAddress()) return;
+    const addr = commitAddress();
+    if (!addr) return;
     setError('');
-    const ref = newPaymentRef();
-    await savePending({ ref, usd, total: t.total, deliveryId: delivery });
-    await Linking.openURL(checkoutPageUrl(usd, ref, Linking.createURL(RETURN_PATH)));
+    setBusy(true);
+    try {
+      const server = await serverPaypalOrder(addr);
+      const pay = server?.server?.usd && server.server.paymentRef ? server.server : null;
+      const ref = pay?.paymentRef ?? newPaymentRef();
+      const amount = pay?.usd ?? usd;
+      await savePending({ ref, usd: amount, total: t.total, deliveryId: delivery, serverOrderId: server?.id });
+      await Linking.openURL(checkoutPageUrl(amount, ref, Linking.createURL(RETURN_PATH)));
+    } catch (e) {
+      setError(e instanceof ApiFailure ? e.message : "PayPal didn't open. Try again, or pick a demo card.");
+    } finally {
+      setBusy(false);
+    }
   };
 
-  const saveAddr = () => {
-    if (!addrOk) return;
-    setAddress(draft);
-    setEditing(false);
-  };
   const place = async () => {
-    if (payingPaypal) {
-      openPaypal().catch(() => setError("PayPal didn't open. Try again, or pick a demo card."));
-      return;
-    }
-    if (!commitAddress()) return;
+    if (payingPaypal) return openPaypal();
+    const addr = commitAddress();
+    if (!addr) return;
     setBusy(true);
     setError('');
     try {
+      if (serverMode) {
+        try {
+          const order = await account.placeOrder(orderBody(method, addr));
+          // A PayPal order started earlier for this bag is no longer needed: let it go now.
+          if (awaiting.current) account.cancelOrder(awaiting.current.order.id).catch(() => {});
+          awaiting.current = null;
+          clearBag();
+          showOrder(order.id);
+          return;
+        } catch (e) {
+          if (!offline(e)) throw e;
+          say('Offline: saved on this phone');
+        }
+      }
       await new Promise((r) => setTimeout(r, method === 'cod' ? 600 : 1500));
       const order = await placeOrder(delivery, method === 'paypal' ? 'visa' : method);
       showOrder(order.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Something went wrong. Try again.');
+      setError(failureText(e));
       setBusy(false);
     }
   };
+
+  const status = !account.user
+    ? {
+        tone: 'info' as const,
+        icon: 'person-circle-outline' as IconName,
+        text: 'Signed out: this order is saved on this phone. Sign in on the Account tab to keep orders in your account.',
+      }
+    : account.server === 'offline'
+      ? {
+          tone: 'warning' as const,
+          icon: 'cloud-offline-outline' as IconName,
+          text: 'Offline: this order will be saved on this phone.',
+        }
+      : quote
+        ? {
+            tone: 'success' as const,
+            icon: 'shield-checkmark-outline' as IconName,
+            text: `Prices and stock checked by the shop. The order goes to your account (${account.user.email}).`,
+          }
+        : { tone: 'info' as const, icon: 'sync-outline' as IconName, text: 'Checking prices with the shop…' };
 
   return (
     <KeyboardAvoidingView
@@ -133,148 +231,98 @@ export default function Checkout() {
     >
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <IconButton icon="chevron-back" label="Back" onPress={goBack} />
-        <Text style={styles.headTitle}>Checkout</Text>
+        <Text style={styles.headTitle} accessibilityRole="header">
+          Checkout
+        </Text>
       </View>
       <ScrollView
         contentContainerStyle={{ padding: 20, paddingBottom: paypalInPage ? 40 + insets.bottom : 170 }}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.label}>Delivery</Text>
-        <View style={{ gap: 10 }}>
+        <Text style={s.label}>Delivery</Text>
+        <View style={{ gap: 10 }} accessibilityRole="radiogroup">
           {DELIVERY.map((d) => {
-            const on = delivery === d.id;
-            const fee = priceCart(cart, promo, d.id).delivery;
+            const fee = d.id === delivery ? t.delivery : priceCart(cart, promo, d.id).delivery;
             return (
-              <Pressable
+              <ChoiceRow
                 key={d.id}
+                on={delivery === d.id}
+                icon={DELIVERY_ICON[d.id]}
+                title={d.name}
+                sub={d.note}
+                right={fee ? money(fee) : 'Free'}
                 onPress={() => setDelivery(d.id)}
-                style={[styles.option, on && styles.optionOn]}
-                accessibilityLabel={d.name}
-              >
-                <Ionicons
-                  name={d.id === 'pickup' ? 'storefront-outline' : d.id === 'express' ? 'flash-outline' : 'car-outline'}
-                  size={22}
-                  color={on ? colors.accent : colors.textDim}
-                />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.optTitle}>{d.name}</Text>
-                  <Text style={styles.optSub}>{d.note}</Text>
-                </View>
-                <Text style={styles.optPrice}>{fee ? money(fee) : 'Free'}</Text>
-              </Pressable>
+              />
             );
           })}
         </View>
 
         {delivery !== 'pickup' ? (
-          <>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Text style={styles.label}>Deliver to</Text>
-              {!editing ? (
-                <Pressable
-                  onPress={() => {
-                    setDraft(address);
-                    setEditing(true);
-                  }}
-                  hitSlop={8}
-                >
-                  <Text style={styles.link}>Change</Text>
-                </Pressable>
-              ) : null}
-            </View>
-            {editing ? (
-              <View style={styles.card}>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-                  {FIELDS.map((f) => (
-                    <View key={f.key} style={{ width: f.half ? '48%' : '100%' }}>
-                      <Text style={styles.fieldLabel}>{f.label}</Text>
-                      <TextInput
-                        accessibilityLabel={f.label}
-                        value={draft[f.key]}
-                        onChangeText={(v) => setDraft({ ...draft, [f.key]: v })}
-                        style={[styles.input, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object)]}
-                        keyboardType={f.key === 'phone' ? 'phone-pad' : 'default'}
-                      />
-                    </View>
-                  ))}
-                </View>
-                <Button
-                  title="Save address"
-                  onPress={saveAddr}
-                  disabled={!addrOk}
-                  style={{ marginTop: 12, paddingVertical: 12 }}
-                />
-              </View>
-            ) : (
-              <View style={[styles.card, { flexDirection: 'row', gap: 12 }]}>
-                <Ionicons name="location" size={20} color={colors.accent} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.optTitle}>{address.name}</Text>
-                  <Text style={styles.optSub}>
-                    {address.line1}, {address.area}, {address.parish}
-                  </Text>
-                  <Text style={styles.optSub}>{address.phone}</Text>
-                </View>
-              </View>
-            )}
-          </>
+          <AddressCard
+            address={address}
+            draft={draft}
+            editing={editing}
+            onEdit={() => {
+              setDraft(address);
+              setEditing(true);
+            }}
+            onChange={setDraft}
+            onSave={() => commitAddress()}
+          />
         ) : (
-          <View style={[styles.card, { flexDirection: 'row', gap: 12, marginTop: 14 }]}>
+          <View style={[s.card, { flexDirection: 'row', gap: 12, marginTop: 14 }]}>
             <Ionicons name="storefront" size={20} color={colors.accent} />
             <View style={{ flex: 1 }}>
-              <Text style={styles.optTitle}>Cove Store, New Kingston</Text>
-              <Text style={styles.optSub}>We'll let you know when it's ready. Bring your order number.</Text>
+              <Text style={s.optTitle}>Cove Store, New Kingston</Text>
+              <Text style={s.optSub}>We'll let you know when it's ready. Bring your order number.</Text>
             </View>
           </View>
         )}
 
-        <Text style={styles.label}>Payment</Text>
-        <View style={{ gap: 10 }}>
-          {methods.map((m) => {
-            const on = method === m.id;
-            return (
-              <Pressable
-                key={m.id}
-                onPress={() => setMethod(m.id)}
-                style={[styles.option, on && styles.optionOn]}
-                accessibilityLabel={m.label}
-              >
-                <Ionicons name={m.icon} size={22} color={on ? colors.accent : colors.textDim} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.optTitle}>{m.label}</Text>
-                  <Text style={styles.optSub}>{m.sub}</Text>
-                </View>
-                <View style={[styles.radio, on && { borderColor: colors.accent }]}>
-                  {on ? <View style={styles.radioDot} /> : null}
-                </View>
-              </Pressable>
-            );
-          })}
+        <Text style={s.label}>Payment</Text>
+        <View style={{ gap: 10 }} accessibilityRole="radiogroup">
+          {methods.map((m) => (
+            <ChoiceRow
+              key={m.id}
+              on={method === m.id}
+              icon={m.icon}
+              title={m.label}
+              sub={m.sub}
+              radio
+              onPress={() => setMethod(m.id)}
+            />
+          ))}
         </View>
-        <View style={styles.note}>
-          <Ionicons name="information-circle-outline" size={18} color={colors.textDim} />
-          <Text style={styles.noteText}>
-            {payingPaypal
+        <Note
+          icon="information-circle-outline"
+          text={
+            payingPaypal
               ? `${TEST_NOTE} PayPal charges ${usdText(usd)} for ${money(t.total)} (${rateText()}). ${
                   Platform.OS === 'web'
                     ? 'Log in with a PayPal sandbox buyer account.'
                     : 'PayPal opens in your browser, then brings you back here.'
-                }`
-              : 'Demo checkout. No card details are collected and no money moves.'}
-          </Text>
-        </View>
+                }${serverMode ? ' Your order is paid once the shop has checked the payment with PayPal.' : ''}`
+              : 'Demo checkout. No card details are collected and no money moves.'
+          }
+        />
+        <Note tone={status.tone} icon={status.icon} text={status.text} />
+        {stockProblems.length ? (
+          <Note tone="warning" icon="alert-circle-outline" text={stockProblems.map((p) => p.message).join(' ')} />
+        ) : null}
 
-        <View style={[styles.card, { marginTop: 18 }]}>
-          <Row label={`Items (${t.count})`} value={money(t.subtotal)} />
-          {t.discount ? <Row label={`Code ${promo}`} value={`-${money(t.discount)}`} color={colors.accent} /> : null}
-          <Row label="Delivery" value={t.delivery ? money(t.delivery) : 'Free'} />
+        <View style={[s.card, { marginTop: 18 }]}>
+          <TotalRow label={`Items (${t.count})`} value={money(t.subtotal)} />
+          {t.discount ? (
+            <TotalRow label={`Code ${promo}`} value={`-${money(t.discount)}`} color={colors.success} />
+          ) : null}
+          <TotalRow label="Delivery" value={t.delivery ? money(t.delivery) : 'Free'} />
           <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 8 }} />
-          <Row label="Total" value={money(t.total)} bold />
-          {payingPaypal ? <Row label="PayPal test charge" value={usdText(usd)} /> : null}
+          <TotalRow label="Total" value={money(t.total)} bold />
+          {payingPaypal ? <TotalRow label="PayPal test charge" value={usdText(usd)} /> : null}
         </View>
-        {error ? (
-          <Text style={styles.error} accessibilityLiveRegion="polite">
-            {error}
+        {error || problem ? (
+          <Text style={styles.error} accessibilityLiveRegion="polite" accessibilityRole="alert">
+            {error || problem}
           </Text>
         ) : null}
         {paypalInPage ? (
@@ -284,7 +332,7 @@ export default function Checkout() {
               usd={usd}
               description={`Cove order (test) · ${money(t.total)}`}
               paymentRef={paymentRef}
-              beforeCreate={commitAddress}
+              beforeCreate={beforePaypal}
               onPaid={paidWithPaypal}
               onCancel={() => setError('PayPal was closed before paying. Nothing was ordered.')}
               onError={() => setError("PayPal couldn't finish the payment. Nothing was ordered. Try again.")}
@@ -308,6 +356,7 @@ export default function Checkout() {
             icon={busy ? undefined : payingPaypal ? 'logo-paypal' : 'lock-closed'}
             onPress={place}
             loading={busy}
+            disabled={stockProblems.length > 0}
           />
         </View>
       )}
@@ -315,84 +364,10 @@ export default function Checkout() {
   );
 }
 
-function Row({ label, value, bold, color }: { label: string; value: string; bold?: boolean; color?: string }) {
-  return (
-    <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginVertical: 3 }}>
-      <Text
-        style={{
-          color: color || (bold ? colors.text : colors.textDim),
-          fontSize: bold ? 17 : 14,
-          fontWeight: bold ? '800' : '500',
-        }}
-      >
-        {label}
-      </Text>
-      <Text style={{ color: color || colors.text, fontSize: bold ? 17 : 14, fontWeight: bold ? '800' : '600' }}>
-        {value}
-      </Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingBottom: 8 },
   headTitle: { color: colors.text, fontSize: 20, fontWeight: '800' },
-  label: {
-    color: colors.textDim,
-    fontSize: 13,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.5,
-    marginTop: 22,
-    marginBottom: 10,
-  },
-  link: { color: colors.accent, fontWeight: '800', marginTop: 12 },
-  option: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-    backgroundColor: colors.surface,
-    borderRadius: 19,
-    padding: 14,
-    borderWidth: 1.5,
-    borderColor: colors.border,
-  },
-  optionOn: { borderColor: colors.accent, backgroundColor: colors.accentSoft },
-  optTitle: { color: colors.text, fontWeight: '700', fontSize: 15 },
-  optSub: { color: colors.textDim, fontSize: 13, marginTop: 1 },
-  optPrice: { color: colors.text, fontWeight: '800' },
-  card: { backgroundColor: colors.surface, borderRadius: 22, padding: 14, ...shadow },
-  fieldLabel: { color: colors.textDim, fontSize: 12, fontWeight: '600', marginBottom: 4 },
-  input: {
-    backgroundColor: colors.bg,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    color: colors.text,
-    fontSize: 15,
-  },
-  radio: {
-    width: 22,
-    height: 22,
-    borderRadius: 11,
-    borderWidth: 2,
-    borderColor: colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.accent },
-  note: {
-    flexDirection: 'row',
-    gap: 8,
-    backgroundColor: colors.surface2,
-    borderRadius: 17,
-    padding: 12,
-    marginTop: 12,
-  },
-  noteText: { flex: 1, color: colors.textDim, fontSize: 13, lineHeight: 18 },
-  error: { color: colors.coral, marginTop: 12, textAlign: 'center' },
+  error: { color: colors.dangerText, marginTop: 12, textAlign: 'center', lineHeight: 20 },
   bottom: {
     position: 'absolute',
     left: 0,

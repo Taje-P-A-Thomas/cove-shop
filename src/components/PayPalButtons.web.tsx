@@ -68,7 +68,7 @@ export default function PayPalButtons({
               stopped = true;
               throw new Error('stopped');
             }
-            sent = { usd: cb.current.usd, ref: cb.current.paymentRef };
+            sent = typeof go === 'object' ? go : { usd: cb.current.usd, ref: cb.current.paymentRef };
             return actions.order.create(paypalOrder(cb.current.description, sent.usd, sent.ref));
           },
           onApprove: async (_data: unknown, actions: any) => {
@@ -101,7 +101,7 @@ export default function PayPalButtons({
         </Text>
       ) : null}
       {status === 'failed' ? (
-        <Text style={{ color: colors.coral, paddingVertical: 10 }}>
+        <Text style={{ color: colors.dangerText, paddingVertical: 10 }}>
           PayPal didn't load. Check your connection, or pick a demo card instead.
         </Text>
       ) : null}

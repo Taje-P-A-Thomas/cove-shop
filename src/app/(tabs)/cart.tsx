@@ -3,10 +3,13 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Note } from '../../components/CheckoutParts';
 import { Button, ProductArt } from '../../components/ui';
+import { useAccount } from '../../lib/account';
 import { byId, PROMOS } from '../../lib/data';
 import { priceCart, useShop } from '../../lib/store';
 import { colors, money, shadow } from '../../lib/theme';
+import { useServerQuote } from '../../lib/useServerQuote';
 
 export default function Cart() {
   const insets = useSafeAreaInsets();
@@ -14,6 +17,10 @@ export default function Cart() {
   const [code, setCode] = useState('');
   const [codeError, setCodeError] = useState('');
   const t = priceCart(cart, promo, 'standard');
+  const { server } = useAccount();
+  // The shop's server checks the bag against live stock, so a sold-out line shows before checkout.
+  const { quote } = useServerQuote(cart, promo, 'standard', server !== 'offline');
+  const stockProblems = quote?.problems ?? [];
 
   const apply = () => {
     const err = applyPromo(code);
@@ -63,6 +70,10 @@ export default function Cart() {
             ]}
           />
         </View>
+
+        {stockProblems.length ? (
+          <Note tone="warning" icon="alert-circle-outline" text={stockProblems.map((p) => p.message).join(' ')} />
+        ) : null}
 
         <View style={{ gap: 12, marginTop: 16 }}>
           {cart.map((l) => {
@@ -244,9 +255,9 @@ const styles = StyleSheet.create({
     borderRadius: 17,
     padding: 14,
   },
-  error: { color: colors.coral, marginTop: 8, fontSize: 13 },
+  error: { color: colors.dangerText, marginTop: 8, fontSize: 13 },
   summary: { backgroundColor: colors.surface, borderRadius: 22, padding: 16, marginTop: 20, ...shadow },
-  saved: { color: colors.coral, fontWeight: '700', fontSize: 13, textAlign: 'right', marginTop: 4 },
+  saved: { color: colors.success, fontWeight: '700', fontSize: 13, textAlign: 'right', marginTop: 4 },
   sep: { height: 1, backgroundColor: colors.border, marginVertical: 8 },
   bottom: {
     position: 'absolute',

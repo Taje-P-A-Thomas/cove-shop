@@ -40,7 +40,7 @@ export default function PaypalCheckoutPage() {
     <ScrollView style={{ flex: 1, backgroundColor: colors.bg }} contentContainerStyle={styles.page}>
       <View style={styles.card}>
         <View style={styles.badge}>
-          <Ionicons name="flask-outline" size={16} color={colors.coral} />
+          <Ionicons name="flask-outline" size={16} color={colors.warning} />
           <Text style={styles.badgeText}>TEST · PayPal sandbox</Text>
         </View>
         <Text style={styles.title} accessibilityRole="header">
@@ -103,19 +103,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
     alignSelf: 'flex-start',
-    backgroundColor: colors.coralSoft,
+    backgroundColor: colors.warningSoft,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 5,
   },
-  badgeText: { color: colors.coral, fontWeight: '800', fontSize: 12, letterSpacing: 0.4 },
+  badgeText: { color: colors.warning, fontWeight: '800', fontSize: 12, letterSpacing: 0.4 },
   title: { color: colors.text, fontSize: 22, fontWeight: '800', marginTop: 12 },
   sub: { color: colors.textDim, fontSize: 14, lineHeight: 20, marginTop: 6 },
   amountRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 18 },
   amountLabel: { color: colors.textDim, fontSize: 14, fontWeight: '600' },
   amount: { color: colors.text, fontSize: 24, fontWeight: '800' },
   rate: { color: colors.textDim, fontSize: 12, marginTop: 4 },
-  error: { color: colors.coral, marginTop: 14, lineHeight: 20 },
+  error: { color: colors.dangerText, marginTop: 14, lineHeight: 20 },
   done: { flexDirection: 'row', gap: 10, alignItems: 'center' },
   doneText: { flex: 1, color: colors.text, fontSize: 15, fontWeight: '600' },
 });

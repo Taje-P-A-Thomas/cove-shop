@@ -12,7 +12,14 @@ export const colors = {
   coralSoft: '#FDE7E1',
   gold: '#E0A526',
   success: '#14813C',
+  successSoft: '#DCFCE7',
+  /** Pending or needs attention (waiting for payment, low stock). 4.7:1 on the page background. */
+  warning: '#B45309',
+  warningSoft: '#FEF3C7',
+  /** Errors and destructive actions only. */
   danger: '#DC2626',
+  /** The same red one shade deeper, for error text, so it passes 4.5:1 on every background. */
+  dangerText: '#B91C1C',
 };
 
 export const shadow = {

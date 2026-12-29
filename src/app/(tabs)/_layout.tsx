@@ -1,12 +1,15 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
+import { useAllOrders } from '../../lib/account';
+import { isActive } from '../../lib/orderView';
 import { priceCart, useShop } from '../../lib/store';
 import { colors } from '../../lib/theme';
 
 export default function TabsLayout() {
-  const { cart, orders, now } = useShop();
+  const { cart, now } = useShop();
+  const orders = useAllOrders();
   const count = priceCart(cart, undefined, 'standard').count;
-  const live = orders.filter((o) => !o.cancelled && now - o.placedAt < o.stageSeconds * 1000 * 4).length;
+  const live = orders.filter((o) => isActive(o, now)).length;
   return (
     <Tabs
       screenOptions={{
@@ -47,6 +50,13 @@ export default function TabsLayout() {
           title: 'Orders',
           tabBarBadge: live || undefined,
           tabBarIcon: ({ color, size }) => <Ionicons name="cube" color={color as string} size={size} />,
+        }}
+      />
+      <Tabs.Screen
+        name="account"
+        options={{
+          title: 'Account',
+          tabBarIcon: ({ color, size }) => <Ionicons name="person-circle" color={color as string} size={size} />,
         }}
       />
     </Tabs>

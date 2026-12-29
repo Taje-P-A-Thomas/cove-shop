@@ -1,24 +1,43 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Note } from '../../components/CheckoutParts';
 import { Button, IconButton, ProductArt, type IconName } from '../../components/ui';
+import { useAccount, useAllOrders } from '../../lib/account';
+import { failureText } from '../../lib/api';
 import { byId, DELIVERY } from '../../lib/data';
 import { goBack } from '../../lib/nav';
 import { supported as notesSupported } from '../../lib/notify';
-import { paymentLabel, stageOf, stagesFor, useShop } from '../../lib/store';
+import {
+  canCancel as cancellable,
+  isAwaitingPayment,
+  paymentLabel,
+  stageOf,
+  stagesFor,
+  stageTime,
+} from '../../lib/orderView';
+import { useShop } from '../../lib/store';
 import { colors, money, shadow } from '../../lib/theme';
 
 export default function OrderScreen() {
   const { id, fresh } = useLocalSearchParams<{ id: string; fresh?: string }>();
   const insets = useSafeAreaInsets();
-  const { orders, now, cancelOrder, reorder } = useShop();
+  const { now, cancelOrder, reorder, say } = useShop();
+  const account = useAccount();
+  const orders = useAllOrders();
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState('');
   const o = orders.find((x) => x.id === id);
 
   if (!o) {
+    const loading = account.ordersLoading && id?.startsWith('s');
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', gap: 12, backgroundColor: colors.bg }}>
-        <Text style={{ color: colors.textDim }}>This order isn't here any more.</Text>
+        <Text style={{ color: colors.textDim }}>
+          {loading ? 'Loading this order…' : "This order isn't here any more."}
+        </Text>
         <Button title="Go to orders" variant="ghost" onPress={() => router.replace('/orders')} />
       </View>
     );
@@ -27,13 +46,35 @@ export default function OrderScreen() {
   const stages = stagesFor(o);
   const i = stageOf(o, now);
   const last = stages.length - 1;
-  const canCancel = !o.cancelled && i < 2;
+  const canCancel = cancellable(o, now);
+  const awaiting = isAwaitingPayment(o);
+  // On-phone demo orders move on a timer; server orders move when the shop (or its demo courier) moves them.
   const nextIn =
-    !o.cancelled && i < last ? Math.max(0, Math.ceil((o.placedAt + (i + 1) * o.stageSeconds * 1000 - now) / 1000)) : 0;
+    !o.server && !o.cancelled && i < last
+      ? Math.max(0, Math.ceil((o.placedAt + (i + 1) * o.stageSeconds * 1000 - now) / 1000))
+      : 0;
   const opt = DELIVERY.find((d) => d.id === o.deliveryId)!;
   const eta = new Date(o.placedAt + Math.max(opt.days, 0) * 86400000);
 
-  const doCancel = () => cancelOrder(o.id);
+  const doCancel = async () => {
+    if (!o.server) return cancelOrder(o.id);
+    setWorking(true);
+    setError('');
+    try {
+      await account.cancelOrder(o.id);
+      say(
+        o.server.payment === 'paid' || o.server.payment === 'unchecked'
+          ? 'Order cancelled. It was a PayPal sandbox test, so no real money moved.'
+          : o.server.payment === 'demo'
+            ? `Order cancelled. ${money(o.total)} refunded to your demo card.`
+            : 'Order cancelled',
+      );
+    } catch (e) {
+      setError(failureText(e));
+    } finally {
+      setWorking(false);
+    }
+  };
   const askCancel = () => {
     const msg =
       o.method === 'cod' || o.method === 'paypal'
@@ -64,7 +105,7 @@ export default function OrderScreen() {
         <Text style={styles.headTitle}>Order {o.number}</Text>
       </View>
       <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 6, paddingBottom: 60 }}>
-        {fresh && !o.cancelled ? (
+        {fresh && !o.cancelled && !awaiting ? (
           <View style={styles.thanks}>
             <View style={styles.thanksIcon}>
               <Ionicons name="checkmark" size={32} color="#fff" />
@@ -76,7 +117,11 @@ export default function OrderScreen() {
                 : o.method === 'paypal'
                   ? `${money(o.total)} paid as a PayPal sandbox test (no real money).`
                   : `${money(o.total)} paid with your demo card.`}{' '}
-              {notesSupported ? "We'll send a notification at each step." : 'Watch it move below.'}
+              {o.server
+                ? 'It’s in your account. The shop moves it along below, and you’ll see each step here.'
+                : notesSupported
+                  ? "We'll send a notification at each step."
+                  : 'Watch it move below.'}
             </Text>
           </View>
         ) : null}
@@ -86,19 +131,28 @@ export default function OrderScreen() {
             <Text style={styles.cardTitle}>
               {o.cancelled
                 ? 'Cancelled'
-                : i === last
-                  ? stages[last].label
-                  : o.deliveryId === 'pickup'
-                    ? 'Pick up in store'
-                    : `Arriving ${opt.days <= 1 ? 'tomorrow' : eta.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}`}
+                : awaiting
+                  ? 'Waiting for payment'
+                  : i === last
+                    ? stages[last].label
+                    : o.deliveryId === 'pickup'
+                      ? 'Pick up in store'
+                      : `Arriving ${opt.days <= 1 ? 'tomorrow' : eta.toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}`}
             </Text>
             {nextIn ? <Text style={styles.demo}>Demo: next step in {nextIn}s</Text> : null}
           </View>
+          {awaiting ? (
+            <Note
+              tone="warning"
+              icon="time-outline"
+              text="Waiting for your PayPal sandbox payment. Finish paying at checkout, or cancel it. Unpaid orders are let go after 30 minutes."
+            />
+          ) : null}
           <View style={{ marginTop: 14 }}>
             {stages.map((s, k) => {
-              const done = !o.cancelled && k <= i;
-              const current = !o.cancelled && k === i;
-              const at = new Date(o.placedAt + k * o.stageSeconds * 1000);
+              const done = !o.cancelled && !awaiting && k <= i;
+              const current = !o.cancelled && !awaiting && k === i;
+              const at = stageTime(o, k, now);
               return (
                 <View key={s.key} style={{ flexDirection: 'row', gap: 12 }}>
                   <View style={{ alignItems: 'center' }}>
@@ -122,7 +176,7 @@ export default function OrderScreen() {
                   </View>
                   <View style={{ flex: 1, paddingBottom: k < last ? 18 : 0, paddingTop: 5 }}>
                     <Text style={[styles.stage, !done && { color: colors.textMuted }]}>{s.label}</Text>
-                    {done ? (
+                    {done && at ? (
                       <Text style={styles.stageTime}>
                         {at.toLocaleString(undefined, {
                           month: 'short',
@@ -179,16 +233,30 @@ export default function OrderScreen() {
         ) : null}
 
         <View style={{ gap: 10, marginTop: 18 }}>
+          {error ? (
+            <Text style={styles.error} accessibilityRole="alert">
+              {error}
+            </Text>
+          ) : null}
           {canCancel ? (
-            <Button title="Cancel order" icon="close-circle-outline" variant="danger" onPress={askCancel} />
+            <Button
+              title="Cancel order"
+              icon="close-circle-outline"
+              variant="danger"
+              onPress={askCancel}
+              loading={working}
+            />
           ) : null}
           {o.cancelled || i === last ? <Button title="Buy again" icon="refresh" onPress={again} /> : null}
-          {!canCancel && !o.cancelled && i < last ? (
+          {!canCancel && !o.cancelled && !awaiting && i < last ? (
             <Text style={styles.hint}>
               It's on its way, so it can't be cancelled now. You can return it within 14 days.
             </Text>
           ) : null}
         </View>
+        <Text style={styles.where}>
+          {o.server ? 'Kept in your Cove account' : 'Saved on this phone (not in an account)'}
+        </Text>
       </ScrollView>
     </View>
   );
@@ -248,4 +316,6 @@ const styles = StyleSheet.create({
   itemMeta: { color: colors.textDim, fontSize: 13 },
   itemPrice: { color: colors.text, fontWeight: '800' },
   hint: { color: colors.textMuted, fontSize: 12, textAlign: 'center' },
+  error: { color: colors.dangerText, textAlign: 'center' },
+  where: { color: colors.textMuted, fontSize: 12, textAlign: 'center', marginTop: 14 },
 });

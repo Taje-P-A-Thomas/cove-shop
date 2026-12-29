@@ -28,7 +28,15 @@ const KEY = 'cove:paypal-pending';
 /** A phone checkout waits this long for the buyer to come back from PayPal. */
 const WAIT_MS = 2 * 3600 * 1000;
 
-export type PendingPaypal = { ref: string; usd: number; total: number; deliveryId: DeliveryId; at: number };
+export type PendingPaypal = {
+  ref: string;
+  usd: number;
+  total: number;
+  deliveryId: DeliveryId;
+  at: number;
+  /** Set when the order is waiting on the shop's server (signed in); its server check marks it paid. */
+  serverOrderId?: string;
+};
 
 export async function savePending(p: Omit<PendingPaypal, 'at'>) {
   await AsyncStorage.setItem(KEY, JSON.stringify({ ...p, at: Date.now() }));

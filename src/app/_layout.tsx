@@ -4,13 +4,16 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { AccountProvider, useAccount } from '../lib/account';
 import { ShopProvider, useShop } from '../lib/store';
 import { colors } from '../lib/theme';
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
 function Gate() {
-  const { ready, toast } = useShop();
+  const { ready: shopReady, toast } = useShop();
+  const { ready: accountReady } = useAccount();
+  const ready = shopReady && accountReady;
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
   }, [ready]);
@@ -35,10 +38,11 @@ function Gate() {
         <Stack.Screen name="order/[id]" />
         <Stack.Screen name="paypal-checkout" />
         <Stack.Screen name="paypal-return" />
+        <Stack.Screen name="owner" />
       </Stack>
       {toast ? (
         <View pointerEvents="none" style={styles.toastWrap}>
-          <View style={styles.toast}>
+          <View style={styles.toast} accessibilityLiveRegion="polite">
             <Text style={styles.toastText} numberOfLines={2}>
               {toast}
             </Text>
@@ -54,7 +58,9 @@ export default function RootLayout() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       <ShopProvider>
-        <Gate />
+        <AccountProvider>
+          <Gate />
+        </AccountProvider>
       </ShopProvider>
     </SafeAreaProvider>
   );

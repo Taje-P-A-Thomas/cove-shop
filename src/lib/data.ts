@@ -336,6 +336,28 @@ export const products: Product[] = [
 
 export const byId = (id: string) => products.find((p) => p.id === id);
 
+/**
+ * Writes the shop server's live prices and stock over the built-in catalogue (the screens re-read
+ * it on their next render). Rows for unknown products or with impossible values are skipped.
+ * Returns true when anything changed.
+ */
+export function applyLiveCatalogue(rows: { id: string; price: number; was: number | null; stock: number }[]) {
+  let changed = false;
+  for (const r of rows) {
+    const p = byId(r.id);
+    const valid = Number.isInteger(r.price) && r.price > 0 && Number.isInteger(r.stock) && r.stock >= 0;
+    if (!p || !valid) continue;
+    const was = r.was && r.was > r.price ? r.was : undefined;
+    if (p.price !== r.price || p.was !== was || p.stock !== r.stock) {
+      p.price = r.price;
+      p.was = was;
+      p.stock = r.stock;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 export const PROMOS: Record<string, { label: string; pct?: number; freeShip?: boolean }> = {
   COVE10: { label: '10% off', pct: 10 },
   FREESHIP: { label: 'Free delivery', freeShip: true },

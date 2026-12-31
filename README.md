@@ -5,6 +5,22 @@
 A full-stack shopping app, from browsing a catalogue to tracking the parcel to the door: product pages with colours and sizes, a bag with promo codes, checkout with delivery options, accounts, order history and live order tracking, plus a shop owner view for packing and sending orders. One React Native codebase for **Android, iPhone and web**, backed by Vercel serverless functions and Postgres.
 Concept project by **Taje Thomas**. Every product, brand and order is made up, and checkout is simulated: no card details are collected and no money moves (the optional PayPal payment runs on PayPal's test sandbox only).
 
+## Screenshots
+
+From the live web version, December 2026.
+
+| Home | Product |
+|---|---|
+| ![Shop home with the sale banner, categories and live catalogue](docs/screenshots/home.jpg) | ![Product page with colour, size and the add-to-bag bar](docs/screenshots/product.jpg) |
+| Shop home with the sale banner, categories and live catalogue | Product page with colour, size and the add-to-bag bar |
+
+| Owner view | Account |
+|---|---|
+| ![Shop owner view (demo): orders to pack, on the way, delivered and low stock](docs/screenshots/owner-view.jpg) | ![Account after the one-tap demo sign-in](docs/screenshots/account.jpg) |
+| Shop owner view (demo): orders to pack, on the way, delivered and low stock | Account after the one-tap demo sign-in |
+
+On a phone:
+
 | Shop | Product | Search | Bag | Checkout | Tracking | Orders |
 |---|---|---|---|---|---|---|
 | ![Shop](docs/screenshots/01-shop.png) | ![Product](docs/screenshots/02-product.png) | ![Search](docs/screenshots/04-search.png) | ![Bag](docs/screenshots/05-bag.png) | ![Checkout](docs/screenshots/06-checkout.png) | ![Tracking](docs/screenshots/08-packed.png) | ![Orders](docs/screenshots/09-orders.png) |

@@ -103,7 +103,8 @@ export default function AccountScreen() {
         </>
       )}
       <Text style={styles.foot}>
-        Cove is a concept shop by Taje Thomas. Accounts are real, but products, brands and payments are made up.
+        Cove is a concept shop. Designed and Developed by Tajé Pierre André Thomas. Accounts are real, but products,
+        brands and payments are made up.
       </Text>
     </ScrollView>
   );

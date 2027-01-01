@@ -3,7 +3,7 @@
 ![CI](https://github.com/Taje-P-A-Thomas/cove-shop/actions/workflows/ci.yml/badge.svg)
 
 A full-stack shopping app, from browsing a catalogue to tracking the parcel to the door: product pages with colours and sizes, a bag with promo codes, checkout with delivery options, accounts, order history and live order tracking, plus a shop owner view for packing and sending orders. One React Native codebase for **Android, iPhone and web**, backed by Vercel serverless functions and Postgres.
-Concept project by **Taje Thomas**. Every product, brand and order is made up, and checkout is simulated: no card details are collected and no money moves (the optional PayPal payment runs on PayPal's test sandbox only).
+Concept project. Designed and Developed by Tajé Pierre André Thomas. Every product, brand and order is made up, and checkout is simulated: no card details are collected and no money moves (the optional PayPal payment runs on PayPal's test sandbox only).
 
 ## Screenshots
 

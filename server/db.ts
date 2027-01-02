@@ -19,7 +19,7 @@ export function getPool() {
     throw new HttpError(503, 'The shop server has no database yet, so the app is saving on this device.', 'offline');
   if (!pool) {
     pool = new pg.Pool({
-      connectionString: url,
+      connectionString: withoutSslMode(url),
       max: 3,
       idleTimeoutMillis: 10_000,
       connectionTimeoutMillis: 8_000,
@@ -92,3 +92,20 @@ export const isUniqueViolation = (e: unknown, constraint?: string) => {
   const err = e as { code?: string; constraint?: string };
   return err?.code === '23505' && (!constraint || err.constraint === constraint);
 };
+
+/**
+ * The database URL with any sslmode taken out (sslmode=disable is kept), so the `ssl` setting
+ * passed to the pool decides TLS: hosted databases such as Neon connect with the certificate
+ * checked. pg would otherwise let the URL's sslmode replace that setting, and it logs a security
+ * warning that sslmode=require will mean something weaker in its next major version.
+ */
+export function withoutSslMode(url: string): string {
+  try {
+    const parsed = new URL(url);
+    if (parsed.searchParams.get('sslmode') === 'disable') return url;
+    parsed.searchParams.delete('sslmode');
+    return parsed.toString();
+  } catch {
+    return url;
+  }
+}
